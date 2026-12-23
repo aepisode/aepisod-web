@@ -4,6 +4,9 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   logging: false,
   serverExternalPackages: ["@electric-sql/pglite"],
+  outputFileTracingIncludes: {
+    "/*": ["src/server/supabase-prod-ca-2021.crt"],
+  },
   async headers() {
     return [
       {

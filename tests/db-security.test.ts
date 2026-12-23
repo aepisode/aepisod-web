@@ -1,9 +1,14 @@
 import assert from "node:assert/strict";
+import { X509Certificate } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Pool } from "pg";
 import { PGlite } from "@electric-sql/pglite";
-import { checkPublic, checkServer } from "../scripts/db-security";
+import {
+  checkPublic,
+  checkServer,
+  verificationCode,
+} from "../scripts/db-security";
 import {
   initializeDatabase,
   poolOptions,
@@ -95,7 +100,18 @@ test("0001 DB 업그레이드와 새 테이블·뷰·함수의 보안 위반 탐
 
 test("서울 프로젝트 전용 풀러와 TLS 인증서 검증을 강제", () => {
   const url = `postgresql://${poolUser}:example@aws-1-ap-northeast-2.pooler.supabase.com:6543/postgres`;
-  assert.equal(poolOptions(url).ssl.rejectUnauthorized, true);
+  const { ssl, host } = poolOptions(url);
+  assert.equal(ssl.rejectUnauthorized, true);
+  assert.equal(ssl.servername, host);
+  assert(!("checkServerIdentity" in ssl)); // Node's default hostname verification
+  assert.equal(ssl.ca.match(/BEGIN CERTIFICATE/g)?.length, 1);
+  const root = new X509Certificate(ssl.ca);
+  assert(root.ca);
+  assert.equal(
+    root.fingerprint256,
+    "80:70:25:AD:50:D4:ED:21:9D:2C:9C:7D:29:9C:00:4F:82:4E:B0:0C:F7:F6:5A:FE:F6:07:D0:7B:72:E6:CA:FA",
+  );
+  assert(Date.parse(root.validTo) > Date.now());
   assert.throws(() => poolOptions("malformed address"), {
     message: "애피소드 트랜잭션 풀러 주소를 확인해 주세요.",
   });
@@ -129,4 +145,27 @@ test("롤백 자체가 실패하면 의도한 취소와 구분하고 연결을 �
     /취소하지 못했습니다/,
   );
   assert.deepEqual(calls, ["BEGIN", "select 1", "ROLLBACK", "discard"]);
+});
+
+test("원격 확인 실패 시 비밀값 없이 TLS·접속·SQLSTATE 코드만 표시", () => {
+  const detail = "postgresql://test:private-password@example.invalid/postgres";
+  for (const code of [
+    "SELF_SIGNED_CERT_IN_CHAIN",
+    "ERR_TLS_CERT_ALTNAME_INVALID",
+    "ECONNREFUSED",
+    "28P01",
+  ]) {
+    const error = Object.assign(new Error(detail), { code, detail });
+    assert.equal(verificationCode(error), code);
+  }
+  for (const code of [
+    detail,
+    "28P01\n" + detail,
+    "SENSITIVE_TOKEN",
+    "TOKEN",
+    123,
+    null,
+  ])
+    assert.equal(verificationCode({ code, detail }), "UNKNOWN");
+  assert.equal(verificationCode(new Error(detail)), "UNKNOWN");
 });

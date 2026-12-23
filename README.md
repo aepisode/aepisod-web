@@ -31,9 +31,9 @@ npm run dev
    ```
 
 3. 출력된 `alter role app_server login password 'SCRAM-SHA-256…';` 한 줄을 그대로 같은 프로젝트에서 `postgres`로 실행한다. 검증값도 공유하거나 기록하지 않는다. 원래 비밀번호는 Git에서 무시하는 `.env.local`(600)의 접속 주소에만 들어간다. 기존 접속 정보가 있으면 준비 명령이 중단된다.
-4. `npm run db:verify`로 확인한다. 전용 계정의 속성과 다른 스키마 접근, public 전체의 RLS·정책·외부 권한을 검사한다. 무작위 키로 시험 이벤트 하나를 쓰고 읽은 뒤 취소하고, 다음 트랜잭션에서 사라졌는지 확인한다. 실패하면 표시된 단계부터 확인한다. 일반 개발에 이 명령은 필요 없다.
+4. `npm run db:verify`로 확인한다. 전용 계정의 속성과 다른 스키마 접근, public 전체의 RLS·정책·외부 권한을 검사한다. 무작위 키로 시험 이벤트 하나를 쓰고 읽은 뒤 취소하고, 다음 트랜잭션에서 사라졌는지 확인한다. 실패하면 표시된 단계와 오류 코드를 확인한다. 확인할 수 없는 코드는 `UNKNOWN`으로 표시한다. 일반 개발에 이 명령은 필요 없다.
 
-[Supabase 트랜잭션 풀러](https://supabase.com/docs/guides/database/connecting-to-postgres#transaction-mode-limitations)의 6543 포트로 TLS 인증서를 확인하며 접속한다. [node-postgres 설정](https://supabase.com/kb/troubleshooting/disabling-prepared-statements-qL8lEL)에 따라 쿼리에 이름을 붙이지 않는다. 세션별 설정과 쿼리 파이프라이닝을 사용하지 않는다. 인증서 오류가 나면 호스트와 신뢰할 수 있는 인증서를 확인한다. 검증을 끄지 않는다.
+[Supabase 트랜잭션 풀러](https://supabase.com/docs/guides/database/connecting-to-postgres#transaction-mode-limitations)의 6543 포트로 TLS 인증서를 확인하며 접속한다. [node-postgres 설정](https://supabase.com/kb/troubleshooting/disabling-prepared-statements-qL8lEL)에 따라 쿼리에 이름을 붙이지 않는다. 세션별 설정과 쿼리 파이프라이닝을 사용하지 않는다. 앱과 원격 확인 명령은 [Supabase Root 2021 CA](src/server/supabase-prod-ca-2021.crt)로 인증서 체인과 풀러 호스트 이름을 확인한다. 이 인증서는 2031년 4월 26일에 만료된다. 교체할 때는 대시보드에서 새 인증서를 받아 지문을 대조하고 `tests/db-security.test.ts`의 지문도 갱신한다. 인증서 검증을 끄지 않는다.
 
 ## 상품 추가
 

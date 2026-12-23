@@ -6,7 +6,7 @@ import {
   postgresTransaction,
   type Session,
 } from "../src/server/db";
-import { checkPublic, checkServer } from "./db-security";
+import { checkPublic, checkServer, verificationCode } from "./db-security";
 
 let step = "접속";
 async function verify() {
@@ -45,7 +45,7 @@ async function verify() {
     await pool.end();
   }
 }
-verify().catch(() => {
-  console.error(`DB 확인 실패 (${step})`);
+verify().catch((error: unknown) => {
+  console.error(`DB 확인 실패 (${step}, ${verificationCode(error)})`);
   process.exitCode = 1;
 });

@@ -1,6 +1,7 @@
 import "server-only";
 import { PGlite } from "@electric-sql/pglite";
 import { Pool } from "pg";
+import { readFileSync } from "node:fs";
 import { readFile, mkdir } from "node:fs/promises";
 import { assertLocal, FlowError } from "./errors";
 
@@ -11,7 +12,7 @@ export interface Session {
 export const poolUser = "app_server.cppnefvbqlfubvjraimt";
 
 // Parse only the fields we use. URI options must never replace the TLS config.
-export function poolOptions(connection: string) {
+export function poolAddress(connection: string) {
   const invalid = new Error("애피소드 트랜잭션 풀러 주소를 확인해 주세요.");
   if (!URL.canParse(connection)) throw invalid;
   const url = new URL(connection);
@@ -26,13 +27,22 @@ export function poolOptions(connection: string) {
     url.hash
   )
     throw invalid;
+  return url;
+}
+
+export function poolOptions(connection: string) {
+  const url = poolAddress(connection);
   return {
     host: url.hostname,
     port: 6543,
     database: "postgres",
     user: poolUser,
     password: decodeURIComponent(url.password),
-    ssl: { rejectUnauthorized: true },
+    ssl: {
+      ca: readFileSync("src/server/supabase-prod-ca-2021.crt", "utf8"),
+      rejectUnauthorized: true,
+      servername: url.hostname,
+    },
     max: 2,
     idleTimeoutMillis: 10000,
     connectionTimeoutMillis: 10000,

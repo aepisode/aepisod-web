@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { actionManifest } from "./action-manifest";
 import { test, expect } from "@playwright/test";
@@ -52,4 +54,15 @@ test("운영 빌드는 직접 호출한 모의 결제 액션과 미설정 그로
   const webhook = await request.post("/api/webhooks/groble");
   expect(webhook.status()).toBe(503);
   expect(await webhook.text()).toBe("");
+});
+
+test("운영 서버 배포 목록에 풀러 인증서 포함", () => {
+  const root = resolve("src/server/supabase-prod-ca-2021.crt");
+  for (const route of ["product/[slug]/page", "api/webhooks/groble/route"]) {
+    const trace = `.next/server/app/${route}.js.nft.json`;
+    const { files }: { files: string[] } = JSON.parse(
+      readFileSync(trace, "utf8"),
+    );
+    expect(files.map((file) => resolve(dirname(trace), file))).toContain(root);
+  }
 });

@@ -53,3 +53,40 @@ export async function checkServer(db: Session, login: boolean) {
   );
   if (rows.length !== 1) throw new Error("app_server 권한");
 }
+
+// Never print the driver message, detail, query, connection or an arbitrary code.
+const connectionCodes = new Set([
+  "ENOENT",
+  "EACCES",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "ECONNREFUSED",
+  "ECONNRESET",
+  "ETIMEDOUT",
+  "ENETUNREACH",
+  "EHOSTUNREACH",
+  "ERR_TLS_CERT_ALTNAME_INVALID",
+  "CERT_HAS_EXPIRED",
+  "CERT_NOT_YET_VALID",
+  "CERT_REVOKED",
+  "CERT_UNTRUSTED",
+  "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "SELF_SIGNED_CERT_IN_CHAIN",
+  "UNABLE_TO_GET_ISSUER_CERT",
+  "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
+  "UNABLE_TO_VERIFY_LEAF_SIGNATURE",
+]);
+
+export function verificationCode(error: unknown) {
+  if (error && typeof error === "object" && "code" in error) {
+    const { code } = error;
+    // Accept PostgreSQL SQLSTATE classes, not arbitrary five-letter strings.
+    if (
+      typeof code === "string" &&
+      (connectionCodes.has(code) ||
+        /^(?:[0-9][0-9A-Z]|F0|HV|P0|XX)[0-9A-Z]{3}$/.test(code))
+    )
+      return code;
+  }
+  return "UNKNOWN";
+}

@@ -9,7 +9,7 @@ import {
   unlinkSync,
 } from "node:fs";
 import { parseEnv } from "node:util";
-import { poolOptions, poolUser } from "../src/server/db";
+import { poolAddress, poolUser } from "../src/server/db";
 
 // ASCII base64url needs no SASLprep transformations.
 function verifier(password: string) {
@@ -28,7 +28,7 @@ function verifier(password: string) {
 function prepare(host: string) {
   const password = randomBytes(32).toString("base64url");
   const url = `postgresql://${poolUser}:${password}@${host}:6543/postgres`;
-  if (poolOptions(url).host !== host) throw new Error();
+  if (poolAddress(url).hostname !== host) throw new Error();
   const sql = `alter role app_server login password '${verifier(password)}';`;
   const lock = ".env.local.lock";
   const lockFd = openSync(lock, "wx", 0o600);
