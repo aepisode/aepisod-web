@@ -101,3 +101,29 @@
   --color-tint-pink: #ffe5e8;
   --color-tint-lilac: #f0e9ff;
 }
+
+@source not "../../.agents";
+@source not "../../.skill-setup-review";
+@source not "../../.local";
+@layer components {
+  .page { @apply mx-auto max-w-page px-5 pt-6 pb-12; }
+  .title { @apply font-title text-title; }
+  .action { @apply flex w-full min-h-14 items-center justify-center rounded-control bg-primary px-4 py-3 text-center text-heading text-on-primary transition-transform duration-150 disabled:bg-surface disabled:text-ink-sub; }
+  .action:not(.secondary):not(:disabled):active { @apply bg-primary-pressed; }
+  .secondary { @apply bg-tint text-ink; }
+  .minor { @apply inline-flex min-h-11 min-w-11 items-center justify-center text-label text-ink-sub underline underline-offset-4; }
+  .field { @apply w-full min-w-0 min-h-14 rounded-control border border-line-strong bg-paper px-4 py-3 text-body placeholder:text-ink-sub aria-invalid:border-danger; }
+  .error { @apply mt-3 text-label text-danger; }
+  button:enabled, a, label:has(input[type=radio]) { cursor:pointer; }
+  @media (prefers-reduced-motion: no-preference) {
+    .action:not(:disabled):active { scale:.98; }
+    .arrival { animation: arrive 250ms ease-out; }
+    @keyframes arrive { from { transform:translateY(4px); } }
+  }
+}
+
+/* 짧은 화면에서도 가격과 예시를 먼저 읽을 수 있게 그림 높이만 줄인다. */
+@media (max-height: 700px) {
+  .preview .bg-tint { @apply h-32; }
+  .preview img { @apply size-40; }
+}
