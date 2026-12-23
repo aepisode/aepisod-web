@@ -24,3 +24,9 @@
 
 ## 스킬을 고칠 때
 `.claude/skills`의 원본은 [docs/design-skills.md](docs/design-skills.md)에 적힌 버전이다. 내용을 직접 고치지 말고 우리 규칙은 이 파일에 적는다.
+
+## 코드 층
+- 화면은 서버 컴포넌트로 시작한다. 조회는 등록한 `service.ts` 함수만, 변경은 `src/features/{기능}/actions.ts`의 서버 액션으로 한다.
+- 액션은 입력과 쿠키를 검사한다. `service.ts`는 같은 트랜잭션에서 주인을 확인하고 규칙을 적용한다. 다른 기능은 그 기능의 로직을 통해 부른다.
+- SQL은 같은 기능의 `repository.ts`와 DB 준비 파일 `src/server/db.ts`에만 둔다. 결제·메일·생성 연결은 `src/integrations/`에 둔다.
+- [기능 추가와 트랜잭션 규칙](docs/architecture.md#10-기능별-코드-구조)을 따르고 `npm run lint`로 검사한다.
