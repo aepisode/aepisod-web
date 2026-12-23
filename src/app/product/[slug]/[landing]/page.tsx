@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { sale } from "@/server/sale";
+import { sale } from "@/app/sale";
 import { Landing } from "@/layouts/landing";
 type Props = PageProps<"/product/[slug]/[landing]">;
 export async function generateMetadata({ params, searchParams }: Props) {

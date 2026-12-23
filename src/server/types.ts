@@ -7,11 +7,8 @@ export type Creation = {
   source: Record<string, string>;
   answers: Answers;
   last_question: string | null;
-  owner_key_hash: string;
   share_id: string | null;
   first_viewed_at: string | null;
-  purged_at: string | null;
-  delete_after: string;
 };
 export type Offer = { id: string; price_krw: number };
 export type Order = {

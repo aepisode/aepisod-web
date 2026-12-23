@@ -1,33 +1,62 @@
 "use client";
 import { useEffect, useState, useRef, useCallback } from "react";
-import { post } from "@/app/client";
+import { unwrap } from "./action-result";
+import { editAnswers } from "@/features/answers/actions";
+import { payOrder } from "@/features/orders/actions";
+import { generateResult, viewResult } from "@/features/results/actions";
+import { changeShare } from "@/features/sharing/actions";
 import type { Offer } from "@/server/types";
 import { suffix } from "@/products/source";
 import { won } from "./common";
 
+export function FirstView({ id }: { id: string }) {
+  useEffect(() => {
+    // A missed receipt is retried on the next visit.
+    void viewResult({ id }).catch(() => {});
+  }, [id]);
+  return null;
+}
+
 export function Waiting({ id, failed }: { id: string; failed: boolean }) {
   const [error, setError] = useState(failed);
   const [slow, setSlow] = useState(false);
-  const started = useRef(false);
-  const run = useCallback(async () => {
-    setError(false);
-    setSlow(false);
-    const timer = setTimeout(() => setSlow(true), 4000);
-    try {
-      const data = await post<{ failed: boolean }>({ action: "generate", id });
-      if (data.failed) setError(true);
-      else window.location.reload();
-    } catch {
-      setError(true);
-    } finally {
-      clearTimeout(timer);
-    }
-  }, [id]);
+  const active = useRef(false);
+  const run = useCallback(
+    async (retry: boolean) => {
+      setError(false);
+      setSlow(false);
+      const timer = setTimeout(() => setSlow(true), 4000);
+      try {
+        while (active.current) {
+          const data = await unwrap(generateResult({ id, retry }));
+          if (data.failed) {
+            setError(true);
+            return;
+          }
+          if (data.done) {
+            if (active.current) window.location.reload();
+            return;
+          }
+          retry = false;
+          await new Promise((resolve) => setTimeout(resolve, 500));
+        }
+      } catch {
+        setError(true);
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+    [id],
+  );
   useEffect(() => {
-    if (!started.current && !failed) {
-      started.current = true;
-      void run();
-    }
+    active.current = true;
+    const start = setTimeout(() => {
+      if (!failed) void run(false);
+    }, 0);
+    return () => {
+      active.current = false;
+      clearTimeout(start);
+    };
   }, [failed, run]);
   return (
     <div className="mt-8" aria-live="polite">
@@ -36,7 +65,7 @@ export function Waiting({ id, failed }: { id: string; failed: boolean }) {
           <p role="alert">
             글을 만들지 못했어요. 저장한 답으로 다시 만들 수 있어요.
           </p>
-          <button className="action mt-6" onClick={run}>
+          <button className="action mt-6" onClick={() => run(true)}>
             다시 만들기
           </button>
         </>
@@ -70,15 +99,12 @@ export function Payment({
     setError("");
     try {
       if (action === "edit") {
-        const data = await post<{ slug: string; landing: string }>({
-          action,
-          id,
-        });
+        const data = await unwrap(editAnswers({ id }));
         window.location.replace(
           "/product/" + data.slug + "/start" + suffix({ from: data.landing }),
         );
       } else {
-        await post({ action, id, offerId: price.id, email: email.trim() });
+        await unwrap(payOrder({ id, offerId: price.id, email: email.trim() }));
         window.location.reload();
       }
     } catch (e) {
@@ -162,11 +188,7 @@ export function Sharing({
     setBusy(true);
     setMessage("");
     try {
-      const data = await post<{ share_id: string | null }>({
-        action: "share",
-        id,
-        enable: !share,
-      });
+      const data = await unwrap(changeShare({ id, enable: !share }));
       setShare(data.share_id);
       setMessage(
         data.share_id

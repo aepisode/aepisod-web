@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { available } from "@/server/catalog";
-import { getDb } from "@/server/db";
+import { available } from "@/features/orders/service";
 import { campaign, suffix } from "@/products/source";
 import { Notice, won, tint } from "@/blocks/common";
 import { Character } from "@/blocks/character";
@@ -10,8 +9,7 @@ export default async function Products({
   searchParams,
 }: PageProps<"/product">) {
   const query = suffix(campaign(await searchParams));
-  const list =
-    process.env.NODE_ENV === "production" ? [] : await available(await getDb());
+  const list = process.env.NODE_ENV === "production" ? [] : await available();
   if (!list.length) return <Notice title="지금은 판매를 쉬고 있어요" />;
   if (list.length === 1) redirect("/product/" + list[0].product.slug + query);
   return (

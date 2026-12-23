@@ -1,8 +1,7 @@
 import { notFound, permanentRedirect } from "next/navigation";
 import { bySlug } from "@/products/registry";
 import { campaign, suffix, type Search } from "@/products/source";
-import { getDb } from "./db";
-import { offer } from "./catalog";
+import { saleInfo } from "@/features/orders/service";
 
 export async function sale(
   slug: string,
@@ -13,15 +12,8 @@ export async function sale(
   if (process.env.NODE_ENV === "production") notFound();
   const p = bySlug(slug);
   if (!p || !Object.hasOwn(p.landings, landing)) notFound();
-  const db = await getDb();
-  if (
-    !(
-      await db.query("select 1 from products where id=$1 and status<>'draft'", [
-        p.id,
-      ])
-    ).rows.length
-  )
-    notFound();
+  const info = await saleInfo(p.id);
+  if (!info) notFound();
   const base = "/product/" + p.slug;
   const home = base + (landing === "main" ? "" : "/" + landing);
   const source = campaign(params);
@@ -32,7 +24,7 @@ export async function sale(
   if (p.slug !== slug) permanentRedirect(start ? begin : home + suffix(source));
   return {
     p,
-    price: await offer(db, p.id),
+    price: info.price,
     copy: p.landings[landing],
     base,
     home,

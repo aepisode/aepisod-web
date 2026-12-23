@@ -1,7 +1,6 @@
-import { sale } from "@/server/sale";
-import { owner } from "@/server/access";
-import { draft } from "@/server/flow";
-import { getDb } from "@/server/db";
+import { sale } from "@/app/sale";
+import { owner } from "@/features/access/service";
+import { draft } from "@/features/answers/service";
 import { Notice, tint } from "@/blocks/common";
 import { Questions } from "@/questions/questions";
 import { suffix } from "@/products/source";
@@ -19,7 +18,7 @@ export default async function Start({
     true,
   );
   if (!price) return <Notice title="지금은 판매를 쉬고 있어요" />;
-  const saved = await draft(await getDb(), await owner(), p, landing);
+  const saved = await draft(await owner(), p, landing);
   return (
     <main className="page" style={tint(p.tint)}>
       <Questions

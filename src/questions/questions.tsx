@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Character } from "@/blocks/character";
-import { post } from "@/app/client";
+import { unwrap } from "@/blocks/action-result";
+import { begin } from "@/features/access/actions";
+import { saveAnswer } from "@/features/answers/actions";
 import type { Portrait, Question } from "@/products/types";
 import { Birth } from "./birth";
 
@@ -72,16 +74,17 @@ export function Questions({
     setBusy(true);
     setError("");
     try {
-      if (!id) await post({ action: "begin" });
-      const response = await post<{ id: string; done: boolean }>({
-        action: "answer",
-        id,
-        product,
-        landing,
-        source,
-        question: q.id,
-        value,
-      });
+      if (!id) await unwrap(begin({}));
+      const response = await unwrap(
+        saveAnswer({
+          id,
+          product,
+          landing,
+          source,
+          question: q.id,
+          value,
+        }),
+      );
       if (response.done) {
         window.location.replace("/result/" + response.id);
         return;

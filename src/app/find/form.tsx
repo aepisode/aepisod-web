@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { post } from "../client";
+import { unwrap } from "@/blocks/action-result";
+import { find, openLink } from "@/features/access/actions";
 
 export default function Find() {
   const [email, setEmail] = useState("");
@@ -9,7 +10,7 @@ export default function Find() {
     const token = location.hash.slice(1);
     if (!token) return;
     history.replaceState(null, "", "/find");
-    post<{ id: string }>({ action: "open", token })
+    unwrap(openLink({ token }))
       .then(({ id }) => location.replace("/result/" + id))
       .catch((e) => setStatus(e.message));
   }, []);
@@ -21,7 +22,7 @@ export default function Find() {
         onSubmit={async (e) => {
           e.preventDefault();
           try {
-            await post({ action: "find", email });
+            await unwrap(find({ email }));
             setStatus(
               "결제 내역이 있으면 로컬 메일함에 링크가 생겨요. 원래 결과 화면을 새로 열어 확인해 주세요.",
             );

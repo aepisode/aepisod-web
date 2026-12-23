@@ -1,4 +1,5 @@
-import { assertLocal } from "../errors";
+import "server-only";
+import { assertLocal } from "@/server/errors";
 export type EmailMessage = { to: string; subject: string; body: string };
 export interface EmailAdapter {
   send(message: EmailMessage): Promise<void>;

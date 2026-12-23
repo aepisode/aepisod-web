@@ -1,13 +1,16 @@
-import { createHash, randomBytes } from "node:crypto";
+import "server-only";
+import { getProduct } from "@/products/registry";
+import { transaction, type Session } from "@/server/db";
+import { FlowError, missing, uuid } from "@/server/errors";
+import { lockCreation, paidLinks } from "./repository";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { z } from "zod";
 import { cookies } from "next/headers";
-import { LocalEmailAdapter } from "./adapters/email";
-import type { Query } from "./db";
-import { FlowError } from "./errors";
+import { LocalEmailAdapter } from "@/integrations/email";
 
-export const secret = () => randomBytes(32).toString("hex");
-export const digest = (key: string) =>
-  createHash("sha256").update(key).digest("hex");
-export const cookieOptions = {
+const secret = () => randomBytes(32).toString("hex");
+const digest = (key: string) => createHash("sha256").update(key).digest("hex");
+const cookieOptions = {
   httpOnly: true,
   sameSite: "lax" as const,
   path: "/",
@@ -35,12 +38,40 @@ export async function owner(id?: string) {
   return key ? digest(key) : "";
 }
 
-export async function sendLinks(db: Query, email: string, only?: string) {
-  const { rows } = await db.query<{ id: string; hash: string }>(
-    `select c.id,c.owner_key_hash as hash from orders o join creations c on c.id=o.creation_id
- where o.status='paid' and o.email=$1 and c.purged_at is null and c.delete_after>now() and ($2::uuid is null or c.id=$2)`,
-    [email, only ?? null],
+export async function beginSession() {
+  const jar = await cookies();
+  const key = jar.get("ae-owner")?.value;
+  const visitor = jar.get("ae-visitor")?.value;
+  jar.set(
+    "ae-owner",
+    key && /^[a-f0-9]{64}$/.test(key) ? key : secret(),
+    cookieOptions,
   );
+  jar.set(
+    "ae-visitor",
+    z.uuid().safeParse(visitor).data ?? randomUUID(),
+    cookieOptions,
+  );
+}
+
+export async function requireOwner(id?: string) {
+  const hash = await owner(id);
+  if (!hash) throw missing();
+  return hash;
+}
+
+// Check the exact creation while holding the same lock as the mutation.
+export async function owned(tx: Session, id: string, hash: string) {
+  const c = await lockCreation(tx, uuid(id), hash);
+  if (!c) throw missing();
+  if (c.expired) throw new FlowError(410, "EXPIRED", "보관 기간이 끝났어요.");
+  const p = getProduct(c.product_id);
+  if (!p) throw missing();
+  return { c, p };
+}
+
+export async function sendLinks(email: string, only?: string) {
+  const rows = await transaction((tx) => paidLinks(tx, email, only));
   for (const { id, hash } of rows) {
     const token = secret();
     links.set(digest(token), { id, hash, until: Date.now() + 15 * 60000 });

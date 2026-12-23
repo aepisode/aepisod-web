@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { sale } from "@/server/sale";
+import { sale } from "@/app/sale";
 import { Card, tint, won } from "@/blocks/common";
 import type { Search } from "@/products/source";
 

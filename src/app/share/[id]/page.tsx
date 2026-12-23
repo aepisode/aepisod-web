@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
-import { getDb } from "@/server/db";
-import { shared } from "@/server/flow";
+import { shared } from "@/features/sharing/service";
 import { Card } from "@/blocks/common";
 import { FlowError } from "@/server/errors";
 import { connection } from "next/server";
@@ -8,7 +7,7 @@ import { connection } from "next/server";
 export default async function Share({ params }: PageProps<"/share/[id]">) {
   if (process.env.NODE_ENV === "production") notFound();
   await connection();
-  const data = await shared(await getDb(), (await params).id).catch((e) => {
+  const data = await shared((await params).id).catch((e) => {
     if (e instanceof FlowError) return;
     throw e;
   });

@@ -1,11 +1,10 @@
 import { notFound } from "next/navigation";
-import { getDb } from "@/server/db";
-import { owner, preview } from "@/server/access";
-import { result } from "@/server/flow";
+import { owner, preview } from "@/features/access/service";
+import { result } from "@/features/results/service";
 import { FlowError } from "@/server/errors";
 import { Notice, tint } from "@/blocks/common";
 import { Character } from "@/blocks/character";
-import { Waiting, Sharing, Payment } from "@/blocks/actions";
+import { FirstView, Waiting, Sharing, Payment } from "@/blocks/actions";
 import { Reading } from "@/layouts/reading";
 import Link from "next/link";
 
@@ -14,7 +13,7 @@ export default async function Result({ params }: PageProps<"/result/[id]">) {
   const { id } = await params;
   const hash = await owner(id);
   const data = hash
-    ? await result(await getDb(), id, hash).catch((e) => {
+    ? await result(id, hash).catch((e) => {
         if (e instanceof FlowError) return e;
         throw e;
       })
@@ -48,6 +47,7 @@ export default async function Result({ params }: PageProps<"/result/[id]">) {
   } = data;
   return (
     <main className="page" style={tint(portrait.tint)}>
+      {data.firstView && <FirstView id={id} />}
       <h1 className="mb-6 text-heading">
         {paid ? "전체 이야기" : "무료 이야기"}
       </h1>

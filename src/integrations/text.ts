@@ -1,3 +1,4 @@
+import "server-only";
 import type { Product, Block } from "@/products/types";
 
 export type TextEngine = (

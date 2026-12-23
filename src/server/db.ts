@@ -1,8 +1,21 @@
-import { PGlite, type Transaction } from "@electric-sql/pglite";
+import "server-only";
+import { PGlite } from "@electric-sql/pglite";
 import { readFile, mkdir } from "node:fs/promises";
-import { assertLocal } from "./errors";
+import { assertLocal, FlowError } from "./errors";
 
-export type Query = Pick<Transaction, "query">;
+export interface Session {
+  query<T>(sql: string, params?: unknown[]): Promise<{ rows: T[] }>;
+}
+
+export async function transaction<T>(work: (session: Session) => Promise<T>) {
+  try {
+    return await (await getDb()).transaction(work);
+  } catch (error) {
+    if (error instanceof FlowError) throw error;
+    // Driver errors may include the original query and its bound parameters.
+    throw new Error("처리하지 못했어요. 잠시 후 다시 시도해 주세요.");
+  }
+}
 
 export async function initializeDatabase(db: PGlite) {
   assertLocal();

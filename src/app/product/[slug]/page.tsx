@@ -1,4 +1,4 @@
-import { sale } from "@/server/sale";
+import { sale } from "@/app/sale";
 import { Landing } from "@/layouts/landing";
 export async function generateMetadata({
   params,

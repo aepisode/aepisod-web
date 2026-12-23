@@ -1,3 +1,4 @@
+import "server-only";
 export class FlowError extends Error {
   constructor(
     public status: number,
@@ -22,3 +23,8 @@ export function uuid(value: unknown): string {
   }
   return value;
 }
+
+export const missing = () =>
+  new FlowError(404, "NOT_FOUND", "결과를 만든 브라우저에서 열어 주세요.");
+export const invalid = () =>
+  new FlowError(400, "INVALID", "답을 다시 확인해 주세요.");
