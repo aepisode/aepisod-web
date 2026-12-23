@@ -3,21 +3,25 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "NEXT_TRACE_SPAN_THRESHOLD_MS=2147483647 NEXT_TELEMETRY_DISABLED=1 next dev -H 127.0.0.1",
+    "dev": "AEPISOD_DB=local NEXT_TRACE_SPAN_THRESHOLD_MS=2147483647 NEXT_TELEMETRY_DISABLED=1 next dev -H 127.0.0.1",
     "build": "next build",
     "start": "next start -H 127.0.0.1",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "tsx --conditions=react-server --test tests/*.test.ts",
     "test:e2e": "playwright test",
-    "prebuild": "tsx scripts/check-products.ts",
-    "test:production": "CHECK_BUILD=1 playwright test"
+    "prebuild": "tsx scripts/check-products.ts && tsx scripts/check-browser.ts",
+    "test:production": "CHECK_BUILD=1 playwright test",
+    "dev:remote": "AEPISOD_DB=remote NEXT_TRACE_SPAN_THRESHOLD_MS=2147483647 NEXT_TELEMETRY_DISABLED=1 next dev -H 127.0.0.1",
+    "db:prepare": "tsx --conditions=react-server scripts/prepare-db.ts",
+    "db:verify": "tsx --conditions=react-server scripts/verify-db.ts",
+    "postbuild": "tsx scripts/check-browser.ts --build"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
-    "@supabase/supabase-js": "^2.121.0",
     "manseryeok": "^2.0.0",
     "next": "16.5.3",
+    "pg": "^8.23.1",
     "pretendard": "^1.3.9",
     "react": "19.3.1",
     "react-dom": "19.3.1",
@@ -28,13 +32,13 @@
     "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.16",
-    "typescript": "^5",
-    "vitest": "^5.1.2"
+    "typescript": "^5"
   }
 }

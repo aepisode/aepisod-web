@@ -1,7 +1,8 @@
 .claude
 docs
 supabase
-scripts
+.env*
+scripts/*.sh
 
 .agents
 .local

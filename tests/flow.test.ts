@@ -41,6 +41,13 @@ const save = (question: string, value: string, id?: string) =>
   answer(hash, { ...input, question, value, id });
 const sql = async (s: string, args: unknown[] = []) =>
   (await db.query(s, args)).rows;
+// 상품·가격 변경은 앱 역할로 허용하지 않는다.
+const manage = (statement: string, args: unknown[]) =>
+  db.transaction(async (tx) => {
+    await tx.exec("reset role");
+    await tx.query(statement, args);
+    await tx.exec("set role app_server");
+  });
 const price = async () => (await offer(db, p.id))!.id;
 async function generate(id: string, hash: string, engine?: TextEngine) {
   const { run, state } = await prepareGeneration(id, hash, true);
@@ -85,7 +92,7 @@ test("일곱 테이블, 중복 없는 시드, 브라우저 권한 차단", async
       /permission denied/,
     );
   } finally {
-    await db.exec("reset role; set role service_role");
+    await db.exec("reset role; set role app_server");
   }
 });
 test("답 검증, 생성 실패와 재시도, 판매 중단, 알림 검증, 공유, 환불과 삭제", async () => {
@@ -135,7 +142,7 @@ test("답 검증, 생성 실패와 재시도, 판매 중단, 알림 검증, 공�
   await assert.rejects(checkout(id, hash, offerId, email));
   p.version = version;
   const change = async (status: string) =>
-    sql("update products set status=$2 where id=$1", [p.id, status]);
+    manage("update products set status=$2 where id=$1", [p.id, status]);
   await change("paused");
   await assert.rejects(save("nickname", "구름"));
   await assert.rejects(checkout(id, hash, offerId, email));
@@ -187,7 +194,7 @@ test("답 검증, 생성 실패와 재시도, 판매 중단, 알림 검증, 공�
   assert.deepEqual((await result(id, hash)).full, []);
   await assert.rejects(toggleShare(id, hash, true));
   await change("live");
-  await sql("update offers set closes_at=now() where id=$1", [offerId]);
+  await manage("update offers set closes_at=now() where id=$1", [offerId]);
   assert.equal(await offer(db, p.id), undefined);
   await sql("update creations set delete_after=now() where id=$1", [id]);
   await assert.rejects(result(id, hash), { code: "EXPIRED" });
@@ -252,7 +259,7 @@ test("결제 마지막 쓰기가 실패하면 주문과 결제 알림이 함께 
   await db.exec(`reset role; create function fail_test_payment() returns trigger language plpgsql as $$
     begin raise exception 'test rollback'; end $$;
     create trigger fail_test_payment before update on orders
-    for each row execute function fail_test_payment(); set role service_role;`);
+    for each row execute function fail_test_payment(); set role app_server;`);
   try {
     await assert.rejects(pay(id, hash, offerId, email), {
       message: "처리하지 못했어요. 잠시 후 다시 시도해 주세요.",
@@ -264,7 +271,7 @@ test("결제 마지막 쓰기가 실패하면 주문과 결제 알림이 함께 
     assert.deepEqual(await sql("select count(*) from payment_events"), count);
   } finally {
     await db.exec(
-      "reset role; drop trigger fail_test_payment on orders; drop function fail_test_payment(); set role service_role",
+      "reset role; drop trigger fail_test_payment on orders; drop function fail_test_payment(); set role app_server",
     );
   }
   await pay(id, hash, offerId, email);

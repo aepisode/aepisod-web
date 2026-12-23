@@ -30,3 +30,9 @@
 - 액션은 입력과 쿠키를 검사한다. `service.ts`는 같은 트랜잭션에서 주인을 확인하고 규칙을 적용한다. 다른 기능은 그 기능의 로직을 통해 부른다.
 - SQL은 같은 기능의 `repository.ts`와 DB 준비 파일 `src/server/db.ts`에만 둔다. 결제·메일·생성 연결은 `src/integrations/`에 둔다.
 - [기능 추가와 트랜잭션 규칙](docs/architecture.md#10-기능별-코드-구조)을 따르고 `npm run lint`로 검사한다.
+
+## DB 변경 순서
+1. `supabase/migrations/`에 다음 번호의 SQL 파일을 쓴다. 기존 파일은 그대로 둔다.
+2. PGlite 초기화와 필요한 권한을 맞추고 로컬에서 `npm test`와 `npm run build`를 실행한다.
+3. 승인된 원격 프로젝트에 미적용 SQL만 번호 순으로 적용한다(MCP 사용 가능).
+4. `npm run db:verify`로 원격 권한과 저장·조회·취소를 확인한다. [접속 준비](README.md#supabase-연결)를 참고한다.
