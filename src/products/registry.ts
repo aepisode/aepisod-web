@@ -1,8 +1,9 @@
+import { product as letter } from "./sun-letter/product";
 import { product as mountain } from "./little-mountain/product";
 import type { Product } from "./types";
 
 // Server-only catalog. Client components receive only explicitly selected fields.
-export const products: Product[] = [mountain];
+export const products: Product[] = [mountain, letter];
 export const getProduct = (id: string) => products.find((p) => p.id === id);
 export const bySlug = (slug: string) =>
   products.find((p) => p.slug === slug || p.aliases?.includes(slug));
