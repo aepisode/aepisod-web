@@ -1,0 +1,26 @@
+# aepisod-web
+
+4~7세 아이를 둔 보호자에게 「우리 아이」 상품을 파는 웹. 휴대폰 화면이 먼저다.
+구조와 주소, DB는 [docs/architecture.md](docs/architecture.md)를 따른다. 화면을 만들기 전에 [docs/design-references.md](docs/design-references.md)를 읽는다.
+
+## 디자인 스킬을 쓰는 순서
+한 번에 하나만 쓴다. 서로 다르게 말하면 위에 있는 것이 이긴다.
+
+0. 이 파일과 [DESIGN.md](DESIGN.md). 색, 글자, 간격은 DESIGN.md의 값만 쓴다
+1. 새 화면의 방향과 전체 정리: `unslop`. 한국어 화면이므로 `references/cjk.md`를 먼저 읽는다. 방향 다섯 줄을 보여 주고 답을 받은 뒤 고친다
+2. 일부만 고치기: `impeccable`의 `typeset`, `layout`, `quieter`, `clarify` 같은 명령 하나
+3. 누르기, 저장, 글자 흔들림, 움직임 같은 작은 어색함: `make-interfaces-feel-better`
+4. 끝내기 전 검사: `impeccable`의 `audit`(접근성, 화면 폭)와 `harden`(긴 이름, 빈 값, 오류)
+
+랜딩 페이지를 만들 때만 `design-taste-frontend`(테이스트 스킬)를 1번 대신 쓸 수 있다. 용량이 커서 레포에 없다. `sh scripts/setup-taste-skill.sh`로 받는다. 섹션 8개 이상이라는 규칙은 따르지 않는다.
+
+## 화면 규칙
+- `<html lang="ko">`, Pretendard, `word-break: keep-all`, 본문 16px 이상, 줄 간격 1.6 안팎. 기울임 글자 없음
+- 가짜 숫자, 가짜 후기, 가짜 주문 알림, 마감 압박을 만들지 않는다
+- 아이를 점수나 순위로 매기지 않는다. 병, 사고, 입시 결과를 말하지 않는다
+- 고객 화면에 실험, 파일럿, 베타라고 쓰지 않는다
+- 결제 전에는 잠긴 글을 흐리게 깔지 않는다. 제목만 보여 주고 내용은 서버에서 보내지 않는다
+- 아이 이름, 생일, 답은 주소와 분석 도구에 넣지 않는다
+
+## 스킬을 고칠 때
+`.claude/skills`의 원본은 [docs/design-skills.md](docs/design-skills.md)에 적힌 버전이다. 내용을 직접 고치지 말고 우리 규칙은 이 파일에 적는다.

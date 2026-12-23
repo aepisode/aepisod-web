@@ -1,26 +1,103 @@
 @import "tailwindcss";
+@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+@source not "../../.claude";
+@source not "../../docs";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* 값의 뜻과 쓰는 법은 DESIGN.md. 여기 없는 색, 글자 크기, 모서리는 쓰지 않는다. */
+@theme {
+  --color-*: initial;
+  --text-*: initial;
+  --radius-*: initial;
+  --shadow-*: initial;
+
+  --font-sans: "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", sans-serif;
+
+  --font-title: var(--font-paperlogy), "Pretendard Variable", sans-serif;
+
+/* 1. 중립: 글자, 바탕, 선 */
+  --color-paper: #ffffff;
+  --color-surface: #f6f5f3;
+  --color-line: #ebe8e4;
+  --color-line-strong: #8c857d;
+  --color-ink: #35302c;
+  --color-ink-sub: #6a635c;
+  /* 2. 행동: 캐릭터의 눈과 같은 먹색 */
+  --color-primary: #35302c;
+  --color-primary-pressed: #1f1b18;
+  --color-on-primary: #ffffff;
+  /* 3. 상태 */
+  --color-danger: #c0392b;
+
+  --text-display: 1.75rem;
+  --text-display--line-height: 1.35;
+  --text-display--letter-spacing: -0.02em;
+  --text-display--font-weight: 600;
+  --text-title: 1.5rem;
+  --text-title--line-height: 1.4;
+  --text-title--letter-spacing: -0.02em;
+  --text-title--font-weight: 600;
+  --text-heading: 1.125rem;
+  --text-heading--line-height: 1.5;
+  --text-heading--letter-spacing: -0.01em;
+  --text-heading--font-weight: 600;
+  --text-reading: 1.0625rem;
+  --text-reading--line-height: 1.75;
+  --text-body: 1rem;
+  --text-body--line-height: 1.6;
+  --text-label: 0.875rem;
+  --text-label--line-height: 1.5;
+  --text-label--font-weight: 500;
+  --text-caption: 0.8125rem;
+  --text-caption--line-height: 1.5;
+
+  --radius-control: 16px;
+  --radius-card: 28px;
+  --shadow-raised: 0 8px 24px rgb(53 48 44 / 0.08), 0 1px 2px rgb(53 48 44 / 0.06);
+  --container-page: 480px;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  h1, h2, h3, legend {
+    text-wrap: balance;
+  }
+  em, i {
+    font-style: normal;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, ::before, ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* 상품이나 캐릭터가 고르는 유일한 색. 위 여섯 가지 중 하나. inline이어야 상품이 넣은 값을 그 자리에서 읽는다 */
+@theme inline {
+  --color-tint: var(--product-tint, #f6f5f3);
+}
+
+/* static: 상품이 이름으로 골라 쓰므로 빌드가 지우지 않게 한다 */
+@theme static {
+  /* 4. 캐릭터 배경 여섯 가지. 밝기가 모두 같다: oklch(0.945) */
+  --color-tint-sky: #daf1fe;
+  --color-tint-mint: #d8f5e7;
+  --color-tint-butter: #f9edc8;
+  --color-tint-apricot: #ffe7d7;
+  --color-tint-pink: #ffe5e8;
+  --color-tint-lilac: #f0e9ff;
 }
