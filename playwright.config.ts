@@ -1,6 +1,10 @@
 import { defineConfig } from "@playwright/test";
+import { randomBytes } from "node:crypto";
 const production = process.env.CHECK_BUILD === "1";
 const baseURL = production ? "http://127.0.0.1:3418" : "http://127.0.0.1:3417";
+if (production)
+  process.env.TEST_HEALTH_TOKEN ??=
+    Math.floor(Date.now() / 1000) + "." + randomBytes(32).toString("hex");
 export default defineConfig({
   testDir: "tests",
   testMatch: production ? "**/production.spec.ts" : "**/flow.spec.ts",
@@ -14,10 +18,29 @@ export default defineConfig({
     locale: "ko-KR",
     trace: "off",
   },
-  webServer: {
-    command: production
-      ? "npm start -- -p 3418"
-      : "AEPISOD_E2E=1 npm run dev -- -p 3417",
-    url: baseURL,
-  },
+  webServer: production
+    ? [
+        {
+          command: "npm start -- -p 3418",
+          env: {
+            VERCEL_ENV: "production",
+            AEPISOD_DATABASE_URL: "",
+            AEPISOD_HEALTH_TOKEN: process.env.TEST_HEALTH_TOKEN!,
+          },
+          url: baseURL,
+        },
+        {
+          command: "npm start -- -p 3419",
+          env: {
+            VERCEL_ENV: "preview",
+            AEPISOD_DATABASE_URL: "",
+            AEPISOD_HEALTH_TOKEN: "",
+          },
+          url: "http://127.0.0.1:3419",
+        },
+      ]
+    : {
+        command: "AEPISOD_E2E=1 npm run dev -- -p 3417",
+        url: baseURL,
+      },
 });

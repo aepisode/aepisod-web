@@ -1,3 +1,5 @@
+import { StartButton } from "@/blocks/start-button";
+import { Visit } from "@/app/visit";
 import Link from "next/link";
 import { sale } from "@/app/sale";
 import { Card, tint, won } from "@/blocks/common";
@@ -12,9 +14,10 @@ export async function Landing({
   landing: string;
   query: Search;
 }) {
-  const { p, price, copy, begin } = await sale(slug, landing, query);
+  const { p, price, copy, begin, home } = await sale(slug, landing, query);
   return (
     <main className="page" style={tint(p.tint)}>
+      <Visit path={home} />
       <header className="mb-6 flex items-center justify-between">
         <span className="text-heading">{p.name}</span>
         <Link className="minor" href="/product">
@@ -39,9 +42,7 @@ export async function Landing({
       </div>
       {price ? (
         <div className="mt-8 text-center">
-          <Link className="action" prefetch={false} href={begin}>
-            무료로 시작하기
-          </Link>
+          <StartButton begin={begin} />
         </div>
       ) : (
         <p className="mt-8 text-heading">지금은 판매를 쉬고 있어요.</p>

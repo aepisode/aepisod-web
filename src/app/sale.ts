@@ -1,3 +1,4 @@
+import { productsOpen } from "@/server/release";
 import { notFound, permanentRedirect } from "next/navigation";
 import { bySlug } from "@/products/registry";
 import { campaign, suffix, type Search } from "@/products/source";
@@ -9,7 +10,7 @@ export async function sale(
   params: Search,
   start = false,
 ) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (!productsOpen) notFound();
   const p = bySlug(slug);
   if (!p || !Object.hasOwn(p.landings, landing)) notFound();
   const info = await saleInfo(p.id);

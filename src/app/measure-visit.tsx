@@ -1,0 +1,126 @@
+"use client";
+
+import { useEffect } from "react";
+
+const measurementId = "G-RV7MJF3MGZ";
+const clarityId = "zxkrlb9syu";
+let started = false;
+
+// 자유 입력은 UTM 이름으로 들어와도 전달하지 않는다. 캠페인 등록 시 추가한다.
+const campaigns = {
+  source: ["google", "naver", "kakao", "instagram", "facebook", "meta"],
+  medium: ["cpc", "social", "paid_social", "email", "referral"],
+  campaign: ["launch", "prelaunch"],
+};
+
+function attribution(params: URLSearchParams) {
+  const result: Record<string, string> = {};
+  for (const [key, allowed] of Object.entries(campaigns)) {
+    const values = params.getAll("utm_" + key);
+    if (values.length === 1 && allowed.includes(values[0]))
+      result["utm_" + key] = values[0];
+  }
+  return result;
+}
+
+function load(src: string) {
+  const script = document.createElement("script");
+  script.async = true;
+  script.referrerPolicy = "no-referrer";
+  script.src = src;
+  document.head.append(script);
+}
+
+function start(url: string, tags: Record<string, string>) {
+  const w = window as Window & {
+    dataLayer?: IArguments[];
+    clarity?: { (...args: unknown[]): void; q: unknown[][] };
+  };
+  const queue = (w.dataLayer ??= []);
+  const gtag: (...args: unknown[]) => void = function () {
+    // gtag.js distinguishes arguments objects from arrays.
+    // eslint-disable-next-line prefer-rest-params
+    queue.push(arguments);
+  };
+  gtag("consent", "default", {
+    analytics_storage: "denied",
+    ad_storage: "denied",
+    ad_user_data: "denied",
+    ad_personalization: "denied",
+  });
+  // The tag can initialize a destination on "js", before "config".
+  const options = {
+    send_page_view: false,
+    allow_google_signals: false,
+    allow_ad_personalization_signals: false,
+    page_location: url,
+    page_referrer: "",
+    page_title: document.title,
+    campaign_source: tags.utm_source,
+    campaign_medium: tags.utm_medium,
+    campaign_name: tags.utm_campaign,
+  };
+  gtag("set", options);
+  gtag("js", new Date());
+  gtag("config", measurementId, options);
+  gtag("event", "page_view");
+  load("https://www.googletagmanager.com/gtag/js?id=" + measurementId);
+
+  const q: unknown[][] = [];
+  w.clarity = Object.assign(
+    (...args: unknown[]) => {
+      q.push(args);
+    },
+    { q },
+  );
+  w.clarity("consentv2", { ad_Storage: "denied", analytics_Storage: "denied" });
+  for (const [key, value] of Object.entries(tags)) w.clarity("set", key, value);
+  load("https://www.clarity.ms/tag/" + clarityId);
+}
+
+// A tag can keep history listeners after React unmounts. Never put a
+// different URL in this document, even on a raw History API navigation.
+function isolateHistory(url: string) {
+  for (const key of ["pushState", "replaceState"] as const) {
+    const write = history[key].bind(history);
+    history[key] = (data, unused, target) => {
+      const next = new URL(target ?? url, url);
+      if (next.origin !== location.origin) return write(data, unused, target);
+      if (next.origin + next.pathname === url && !next.search)
+        return write(data, unused, url);
+      if (key === "pushState") location.assign(next.href);
+      else location.replace(next.href);
+    };
+  }
+}
+
+export function MeasureVisit({ url }: { url: string }) {
+  useEffect(() => {
+    if (
+      started ||
+      location.origin + location.pathname !== url ||
+      window.top !== window
+    )
+      return;
+
+    // A fresh document also clears the initial URL in navigation timing, the
+    // referrer and server-rendered links. Carry only known codes for one hop.
+    if (location.search) {
+      const tags = attribution(new URLSearchParams(location.search));
+      location.replace(url + "#visit:" + new URLSearchParams(tags));
+      return;
+    }
+    if (document.referrer) {
+      location.replace(url + "?visit");
+      return;
+    }
+    const tags = location.hash.startsWith("#visit:")
+      ? attribution(new URLSearchParams(location.hash.slice(7)))
+      : {};
+    if (location.href !== url) history.replaceState(history.state, "", url);
+    started = true;
+    isolateHistory(url);
+    start(url, tags);
+  }, [url]);
+  return null;
+}

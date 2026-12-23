@@ -1,3 +1,4 @@
+import { productsOpen } from "@/server/release";
 import { notFound } from "next/navigation";
 import { owner, preview } from "@/features/access/service";
 import { result } from "@/features/results/service";
@@ -9,7 +10,7 @@ import { Reading } from "@/layouts/reading";
 import Link from "next/link";
 
 export default async function Result({ params }: PageProps<"/result/[id]">) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (!productsOpen) notFound();
   const { id } = await params;
   const hash = await owner(id);
   const data = hash

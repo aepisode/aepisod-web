@@ -25,7 +25,7 @@ function layer(file) {
 // Local dependencies only. Client entries have a smaller allowlist than server screens.
 const allowed = {
   client: ["screen", "actions"],
-  screen: ["screen", "actions", "service", "errors", "products"],
+  screen: ["screen", "release", "actions", "service", "errors", "products"],
   actions: ["action", "errors", "service"],
   service: [
     "service",
@@ -39,13 +39,15 @@ const allowed = {
   integrations: ["errors", "integrations"],
   products: ["products"],
   db: ["errors"],
-  action: ["errors"],
+  action: ["errors", "release"],
+  release: [],
   errors: [],
   shared: [],
 };
 
 // Only named reads belong in server-rendered screens.
 const reads = {
+  health: ["databaseReady"],
   access: ["owner", "preview"],
   answers: ["draft"],
   orders: ["available", "saleInfo"],

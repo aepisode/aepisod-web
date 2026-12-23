@@ -1,5 +1,7 @@
+import { Visit } from "@/app/visit";
+import { productsOpen } from "@/server/release";
 import Link from "next/link";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { available } from "@/features/orders/service";
 import { campaign, suffix } from "@/products/source";
 import { Notice, won, tint } from "@/blocks/common";
@@ -8,12 +10,14 @@ import { Character } from "@/blocks/character";
 export default async function Products({
   searchParams,
 }: PageProps<"/product">) {
+  if (!productsOpen) notFound();
   const query = suffix(campaign(await searchParams));
-  const list = process.env.NODE_ENV === "production" ? [] : await available();
+  const list = await available();
   if (!list.length) return <Notice title="지금은 판매를 쉬고 있어요" />;
   if (list.length === 1) redirect("/product/" + list[0].product.slug + query);
   return (
     <main className="page">
+      <Visit path="/product" />
       <h1 className="font-title text-display">우리 아이 이야기</h1>
       <ul className="mt-8 divide-y divide-line">
         {list.map(({ product: p, price }) => (

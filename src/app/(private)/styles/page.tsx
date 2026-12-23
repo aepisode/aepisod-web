@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import { notFound } from "next/navigation";
-import drop from "../../../public/styles/drop.png";
-import mountain from "../../../public/styles/mountain.png";
-import sun from "../../../public/styles/sun.png";
+import drop from "../../../../public/styles/drop.png";
+import mountain from "../../../../public/styles/mountain.png";
+import sun from "../../../../public/styles/sun.png";
 
 // 공용 스타일 견본. 내 컴퓨터에서만 열린다. 값의 뜻은 DESIGN.md
 export const metadata: Metadata = { robots: { index: false } };

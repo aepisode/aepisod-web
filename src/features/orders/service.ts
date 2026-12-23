@@ -1,6 +1,6 @@
 import "server-only";
 import { transaction, type Session } from "@/server/db";
-import { FlowError, invalid } from "@/server/errors";
+import { assertLocal, FlowError, invalid } from "@/server/errors";
 import { owned, sendLinks } from "@/features/access/service";
 import {
   localPayment,
@@ -46,7 +46,9 @@ export async function resultOrder(
 ) {
   const status = await orderStatus(tx, id);
   const price =
-    !outdated && (!status || status === "pending")
+    process.env.NODE_ENV !== "production" &&
+    !outdated &&
+    (!status || status === "pending")
       ? await orders.offer(tx, productId)
       : undefined;
   return { status, price };
@@ -109,6 +111,7 @@ export async function pay(
   offerId: string,
   email: string,
 ) {
+  assertLocal();
   const recipient = await transaction(async (tx) => {
     const order = await checkout(tx, id, hash, offerId, email);
     const { duplicate } = await applyPayment(tx, localPayment(order));

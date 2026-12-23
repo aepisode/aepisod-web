@@ -7,6 +7,7 @@ import { generateResult, viewResult } from "@/features/results/actions";
 import { changeShare } from "@/features/sharing/actions";
 import type { Offer } from "@/server/types";
 import { suffix } from "@/products/source";
+import { useHydrated } from "./use-hydrated";
 import { won } from "./common";
 
 export function FirstView({ id }: { id: string }) {
@@ -89,6 +90,7 @@ export function Payment({
   price: Offer;
   editable: boolean;
 }) {
+  const ready = useHydrated();
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -132,7 +134,7 @@ export function Payment({
         required
         autoComplete="email"
         value={email}
-        disabled={!!busy}
+        disabled={!ready || !!busy}
         onInvalid={() => setInvalid(true)}
         onChange={(e) => {
           setEmail(e.target.value);
@@ -149,7 +151,7 @@ export function Payment({
         </p>
       )}
       <button
-        disabled={!!busy || !email.trim()}
+        disabled={!ready || !!busy || !email.trim()}
         className="action mt-6 tabular-nums"
       >
         {busy === "pay"
@@ -160,7 +162,7 @@ export function Payment({
         <button
           className="action secondary mt-3"
           type="button"
-          disabled={!!busy}
+          disabled={!ready || !!busy}
           onClick={() => submit("edit")}
         >
           답 고치기
@@ -179,6 +181,7 @@ export function Sharing({
   initial: string | null;
   mail?: string;
 }) {
+  const ready = useHydrated();
   const [share, setShare] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -217,18 +220,18 @@ export function Sharing({
       </p>
       {share ? (
         <>
-          <button className="action" onClick={copy} disabled={busy}>
+          <button className="action" onClick={copy} disabled={!ready || busy}>
             공유 링크 복사
           </button>
           <a className="action secondary mt-3" href={path}>
             공유 카드 보기
           </a>
-          <button className="minor mt-2" onClick={toggle} disabled={busy}>
+          <button className="minor mt-2" onClick={toggle} disabled={!ready || busy}>
             공유 끄기
           </button>
         </>
       ) : (
-        <button className="action" disabled={busy} onClick={toggle}>
+        <button className="action" disabled={!ready || busy} onClick={toggle}>
           {busy ? "준비하고 있어요" : "공유 켜기"}
         </button>
       )}

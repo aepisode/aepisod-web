@@ -1,3 +1,4 @@
+import { productsOpen } from "@/server/release";
 import { notFound } from "next/navigation";
 import { shared } from "@/features/sharing/service";
 import { Card } from "@/blocks/common";
@@ -5,7 +6,7 @@ import { FlowError } from "@/server/errors";
 import { connection } from "next/server";
 
 export default async function Share({ params }: PageProps<"/share/[id]">) {
-  if (process.env.NODE_ENV === "production") notFound();
+  if (!productsOpen) notFound();
   await connection();
   const data = await shared((await params).id).catch((e) => {
     if (e instanceof FlowError) return;

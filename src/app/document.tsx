@@ -15,7 +15,12 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className={paperlogy.variable}>
-      <body className="min-h-dvh font-sans antialiased">{children}</body>
+      <body
+        data-clarity-mask="true"
+        className="min-h-dvh font-sans antialiased"
+      >
+        {children}
+      </body>
     </html>
   );
 }

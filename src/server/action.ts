@@ -1,7 +1,8 @@
 import "server-only";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { assertLocal, FlowError } from "./errors";
+import { trustedOrigin, productsOpen } from "./release";
+import { FlowError } from "./errors";
 
 export const email = z.email().max(254).toLowerCase();
 export const creation = z.strictObject({ id: z.uuid() });
@@ -12,13 +13,10 @@ export async function action<T, R>(
   run: (data: T) => Promise<R>,
 ) {
   try {
-    assertLocal();
     const request = await headers();
-    const host = request.get("host");
     if (
-      !host ||
-      !/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host) ||
-      request.get("origin") !== "http://" + host
+      !productsOpen ||
+      !trustedOrigin(request.get("host"), request.get("origin"))
     )
       throw new FlowError(403, "FORBIDDEN", "이 주소를 찾을 수 없어요.");
     const parsed = schema.safeParse(input);
