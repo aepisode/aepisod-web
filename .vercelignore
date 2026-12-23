@@ -2,3 +2,8 @@
 docs
 supabase
 scripts
+
+.agents
+.local
+.skill-setup-review
+test-results

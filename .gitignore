@@ -42,3 +42,9 @@ next-env.d.ts
 
 # 용량이 커서 각자 받는 스킬 (scripts/setup-taste-skill.sh)
 /.claude/skills/design-taste-frontend/
+/.claude/skills/.taste-install.*/
+
+/.local/
+/test-results/
+/playwright-report/
+/.skill-setup-review/
