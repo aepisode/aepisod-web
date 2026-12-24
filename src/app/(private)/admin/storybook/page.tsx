@@ -52,9 +52,9 @@ export default async function Admin() {
                     .join(" · ") || "직접 방문"}
                 </p>
                 <p>
-                  시작 {counts.start ?? 0} · 사진 {counts.uploaded ?? 0} · 50%{" "}
-                  {counts.preview ?? 0} · 결제 클릭 {counts.checkout ?? 0} ·
-                  완료 {counts.paid ?? 0}
+                  방문 {counts.free ?? 0} · 시작 {counts.start ?? 0} · 사진{" "}
+                  {counts.uploaded ?? 0} · 50% {counts.preview ?? 0} · 결제 클릭{" "}
+                  {counts.checkout ?? 0} · 완료 {counts.paid ?? 0}
                 </p>
               </div>
             ))}

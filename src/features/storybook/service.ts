@@ -211,13 +211,19 @@ export async function storyHome(hash: string, season: Season) {
 }
 export async function record(
   season: Season,
-  stage: "start" | "selected",
+  stage: "visit" | "start" | "selected",
   source: Record<string, string> = {},
 ) {
   requireBook();
   await transaction(async (tx) => {
     if (!(await available(tx, season))) throw closed();
-    await count(tx, season, stage, attribution(source));
+    // The funnel table already allows "free", the stage before any answer.
+    await count(
+      tx,
+      season,
+      stage === "visit" ? "free" : stage,
+      attribution(source),
+    );
   });
 }
 export async function upload(hash: string, input: Submission, files: File[]) {

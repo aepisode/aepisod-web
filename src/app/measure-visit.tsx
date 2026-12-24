@@ -10,9 +10,28 @@ let started = false;
 // 자유 입력은 UTM 이름으로 들어와도 전달하지 않는다. 캠페인 등록 시 추가한다.
 const campaigns = {
   source: ["google", "naver", "kakao", "instagram", "facebook", "meta"],
-  medium: ["cpc", "social", "paid_social", "email", "referral"],
-  campaign: ["launch", "prelaunch"],
+  medium: ["cpc", "social", "paid_social", "email", "referral", "paid"],
+  campaign: ["launch", "prelaunch", "xmas_storybook_2612"],
 };
+// Report only which known service sent a reader, never the referring address.
+const referrers: [RegExp, string, string][] = [
+  [/(^|\.)google\.[a-z.]+$/, "google", "organic"],
+  [/(^|\.)naver\.com$/, "naver", "organic"],
+  [/(^|\.)daum\.net$/, "daum", "organic"],
+  [/(^|\.)bing\.com$/, "bing", "organic"],
+  [/(^|\.)(chatgpt|openai)\.com$/, "chatgpt", "referral"],
+  [/(^|\.)perplexity\.ai$/, "perplexity", "referral"],
+  [/(^|\.)(threads\.(net|com))$/, "threads", "social"],
+  [/(^|\.)instagram\.com$/, "instagram", "social"],
+  [/(^|\.)facebook\.com$/, "facebook", "social"],
+  [/(^|\.)kakao\.com$/, "kakao", "social"],
+];
+function referral(): Record<string, string> {
+  if (!URL.canParse(document.referrer)) return {};
+  const { hostname } = new URL(document.referrer);
+  const known = referrers.find(([host]) => host.test(hostname));
+  return known ? { utm_source: known[1], utm_medium: known[2] } : {};
+}
 
 function attribution(params: URLSearchParams) {
   const result: Record<string, string> = {};
@@ -32,7 +51,7 @@ function load(src: string) {
   document.head.append(script);
 }
 
-function start(url: string, tags: Record<string, string>) {
+function start(url: string, tags: Record<string, string>, replay = true) {
   const w = window as Window & {
     dataLayer?: IArguments[];
     clarity?: { (...args: unknown[]): void; q: unknown[][] };
@@ -67,6 +86,7 @@ function start(url: string, tags: Record<string, string>) {
   gtag("event", "page_view");
   load("https://www.googletagmanager.com/gtag/js?id=" + measurementId);
 
+  if (!replay) return;
   const q: unknown[][] = [];
   w.clarity = Object.assign(
     (...args: unknown[]) => {
@@ -93,6 +113,45 @@ function isolateHistory(url: string) {
       else location.replace(next.href);
     };
   }
+}
+
+// Search pages are static, so the browser decides whether this is the public
+// site. Readers arriving from a search stay on the same document.
+export function MeasureReading({
+  url,
+  replay,
+}: {
+  url: string;
+  replay: boolean;
+}) {
+  useEffect(() => {
+    if (
+      started ||
+      location.origin + location.pathname !== url ||
+      window.top !== window
+    )
+      return;
+    // A fresh document clears free-form values from navigation timing too.
+    if (location.search) {
+      const tags = attribution(new URLSearchParams(location.search));
+      location.replace(url + "#visit:" + new URLSearchParams(tags));
+      return;
+    }
+    const arrived = location.hash.startsWith("#visit:");
+    const tags = arrived
+      ? attribution(new URLSearchParams(location.hash.slice(7)))
+      : referral();
+    if (arrived) history.replaceState(history.state, "", url);
+    // Tags read this themselves. The previous page can be a private address.
+    Object.defineProperty(document, "referrer", {
+      value: "",
+      configurable: true,
+    });
+    started = true;
+    isolateHistory(url);
+    start(url, tags, replay);
+  }, [url, replay]);
+  return null;
 }
 
 export function MeasureVisit({ url }: { url: string }) {

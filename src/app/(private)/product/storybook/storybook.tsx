@@ -162,11 +162,13 @@ export function Storybook({
 }) {
   const [draft, setDraft] = useState(initial);
   const firstSource = useRef(source);
+  const visited = useRef(false);
   useEffect(() => {
     // A tab remembers only campaign codes until the application is saved.
     const key = "ae-book-source-" + season;
     try {
       if (draft) {
+        visited.current = true;
         sessionStorage.removeItem(key);
         return;
       }
@@ -174,6 +176,13 @@ export function Storybook({
       if (previous !== null)
         firstSource.current = attribution(JSON.parse(previous));
       else sessionStorage.setItem(key, JSON.stringify(source));
+      const visit = "ae-book-visit-" + season;
+      if (visited.current || sessionStorage.getItem(visit)) return;
+      visited.current = true;
+      // Remember it only once counted, so a reload that cuts it off retries.
+      void trackBook(season, "visit", firstSource.current)
+        .then((r) => r.ok && sessionStorage.setItem(visit, "1"))
+        .catch(() => {});
     } catch {}
   }, [draft, season, source]);
   const [campaign, setCampaign] = useState(source);

@@ -14,6 +14,8 @@ import {
   type Section,
   type Article,
 } from "./catalog";
+import { publicOrigin } from "@/server/release";
+import { MeasureReading } from "@/app/measure-visit";
 import { Graph } from "./metadata";
 import { PrintTool } from "./print-tool";
 import { drawSheets } from "./sheets";
@@ -31,6 +33,11 @@ function Shell({
   return (
     <>
       <Graph section={section} article={article} />
+      {/* A parent can type the child's name into a printable, so no replay. */}
+      <MeasureReading
+        url={publicOrigin + (article ? articlePath(article) : "/" + section)}
+        replay={!(article && section === "print")}
+      />
       <header className="mx-auto flex max-w-page items-center justify-between gap-3 px-5 py-3">
         <span className="title">애피소드</span>
         <nav aria-label="자료 모음" className="flex gap-5">
