@@ -5,6 +5,7 @@ import {
   payBook,
   viewBook,
   openPayment,
+  checkBook,
   retryNotice,
 } from "@/features/storybook/actions";
 import { unwrap } from "@/blocks/action-result";
@@ -194,6 +195,7 @@ function Groble({
 }
 function Payment({
   automatic,
+  matchPhone,
   amount,
   error,
   busy,
@@ -203,6 +205,7 @@ function Payment({
 }: {
   amount: number;
   automatic: boolean;
+  matchPhone: boolean;
   error: string;
   busy: boolean;
   go: () => void;
@@ -259,10 +262,12 @@ function Payment({
       <p className="mb-3 text-caption text-ink-sub">
         결제와 판매자 정보는 그로블 결제 화면에서 확인할 수 있어요
       </p>
-      <p className="mb-3 text-label">
-        그로블에서도 신청할 때 적은 휴대폰 번호로 인증해 주세요. 번호가 다르면
-        신청을 찾는 데 시간이 걸려요.
-      </p>
+      {matchPhone && (
+        <p className="mb-3 text-label">
+          그로블에서도 신청할 때 적은 휴대폰 번호로 인증해 주세요. 번호가 다르면
+          신청을 찾는 데 시간이 걸려요.
+        </p>
+      )}
       <button disabled={busy} className="action" onClick={go}>
         동화 만들기 시작
       </button>
@@ -270,6 +275,55 @@ function Payment({
         지금 지우기
       </button>
     </dialog>
+  );
+}
+
+function Opened({
+  id,
+  arrived,
+  onPaid,
+  unpaid,
+}: {
+  id: string;
+  arrived: boolean;
+  onPaid: (draft: Draft) => void;
+  unpaid: () => void;
+}) {
+  const paid = useRef(onPaid);
+  useEffect(() => {
+    paid.current = onPaid;
+  });
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    let stopped = false,
+      n = 0;
+    async function check() {
+      const saved = await unwrap(checkBook(id)).catch(() => undefined);
+      if (stopped) return;
+      if (saved?.paid) return paid.current(saved);
+      timer = setTimeout(check, ++n < 12 ? 5000 : 30000);
+    }
+    void check();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [id]);
+  return (
+    <section className="page">
+      <h1 className="title" tabIndex={-1}>
+        결제를 확인하고 있어요
+      </h1>
+      <p className="mt-3">
+        이미 결제했다면 다시 결제하지 마세요. 확인이 끝나면 접수 완료 화면으로
+        바뀌어요.
+      </p>
+      {!arrived && (
+        <button className="minor mt-6" onClick={unpaid}>
+          아직 결제하지 않았어요
+        </button>
+      )}
+    </section>
   );
 }
 
@@ -355,12 +409,14 @@ function Materials({
 }
 
 export function Preparation({
+  arrived,
   display,
   draft,
   file,
   closed,
   onChange,
 }: {
+  arrived: boolean;
   draft: Draft;
   file?: File;
   display: StoryDisplay;
@@ -369,8 +425,10 @@ export function Preparation({
 }) {
   const [done, setDone] = useState(0);
   const [stage, setStage] = useState<
-    "prep" | "sheet" | "review" | "groble" | "expired" | "preview"
-  >("prep");
+    "prep" | "sheet" | "review" | "groble" | "expired" | "preview" | "opened"
+  >(draft.opened ? "opened" : "prep");
+  const [unpaid, setUnpaid] = useState(false);
+  const [left, setLeft] = useState(draft.opened);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const { id, season, smsFailed, photos, expires, paid } = draft;
@@ -404,10 +462,15 @@ export function Preparation({
     try {
       if (kind === "retry") onChange(await unwrap(retryNotice(application)));
       if (kind === "go") {
-        const url = await unwrap(openPayment(application));
+        const url = await unwrap(openPayment(application, unpaid));
         if (url === "preview") setStage("preview");
-        else if (url) location.assign(url);
-        else if (display.local) setStage("groble");
+        else if (url) {
+          // Going back from Groble must not show the payment button again.
+          setStage("opened");
+          setUnpaid(false);
+          setLeft(true);
+          if (url !== "waiting") location.assign(url);
+        } else if (display.local) setStage("groble");
       }
       if (kind === "pay")
         onChange(await unwrap(payBook(application, draft.amount)));
@@ -427,10 +490,28 @@ export function Preparation({
     return (
       <div className="page">
         <h1 className="title">신청 시간이 끝났어요</h1>
+        {left && (
+          <p className="mt-3">
+            이미 결제했다면 다시 신청하지 마세요. 처음 화면 아래 이메일로 문의해
+            주세요.
+          </p>
+        )}
         <button className="action mt-8" onClick={() => location.reload()}>
           처음으로
         </button>
       </div>
+    );
+  if (stage === "opened")
+    return (
+      <Opened
+        id={id}
+        arrived={arrived}
+        onPaid={onChange}
+        unpaid={() => {
+          setUnpaid(true);
+          setStage("sheet");
+        }}
+      />
     );
   if (closed || smsFailed || !photos)
     return (
@@ -503,6 +584,7 @@ export function Preparation({
       {stage === "sheet" ? (
         <Payment
           automatic={display.automatic}
+          matchPhone={display.matchPhone}
           amount={draft.amount}
           busy={busy}
           error={error}

@@ -2,6 +2,7 @@ import "server-only";
 import type { Session } from "@/server/db";
 import {
   book,
+  grobleIds,
   type Details,
   type Season,
   type Submission,
@@ -66,6 +67,7 @@ type RecordRow = {
   photos: number;
   amount_krw: number;
   viewed: boolean;
+  opened: boolean;
 };
 export async function current(
   tx: Session,
@@ -76,7 +78,7 @@ export async function current(
 ) {
   return (
     await tx.query<RecordRow>(
-      `select c.id,c.answers,c.source,o.id order_id,c.delete_after,o.status,o.amount_krw,c.first_viewed_at is not null as viewed,
+      `select c.id,c.answers,c.source,o.id order_id,c.delete_after,o.status,o.amount_krw,c.first_viewed_at is not null as viewed,o.checkout_at is not null as opened,
       (c.verified_at is not null and c.verification in ('mock-sms','manual-sms') and c.consent_sms->-1->>'result'='sent') as "smsSent",
       coalesce(c.consent_sms->-1->>'result'='failed',false) as "smsFailed",
       (select count(*)::int from files where creation_id=c.id and delete_after>now()) photos
@@ -242,19 +244,12 @@ export async function productionQueue(
  and c.answers @> '{"guardian":true,"collection":true,"familyPermission":true,"terms":true}'
  and (c.answers->>'recipient' is null or c.answers @> '{"overseas":true}')
  and c.delete_after>now() and c.purged_at is null and o.status='paid' and o.paid_at is not null
- and o.groble_product_id=$5 and o.amount_krw=$6 and o.groble_payment_id is not null
+ and o.groble_product_id=any($5::text[]) and o.amount_krw=$6 and o.groble_payment_id is not null
  and o.refunded_krw=0 and not o.refund_due
  and not exists(select 1 from payment_events e where e.type='cancel' and e.payload->>'paymentId'=o.groble_payment_id)
  and (($4::uuid is null and o.delivered_at is null) or o.id=$4)
  order by o.paid_at,o.id for update of c,o`,
-      [
-        book.id,
-        local,
-        book.consent,
-        orderId ?? null,
-        book.grobleId,
-        book.price,
-      ],
+      [book.id, local, book.consent, orderId ?? null, grobleIds, book.price],
     )
   ).rows;
 }

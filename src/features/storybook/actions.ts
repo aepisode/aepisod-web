@@ -8,6 +8,7 @@ import {
   type Season,
   type Submission,
 } from "@/products/storybook/product";
+import { FlowError } from "@/server/errors";
 import * as service from "./service";
 
 const season = z.enum(seasonIds);
@@ -46,7 +47,30 @@ export async function viewBook(data: Application) {
 }
 export async function deleteBook(data: Application) {
   return action(application, data, async ({ id, season }) =>
-    service.erase(await requireOwner(), id, season),
+    service.erase(await requireOwner(), id, season, await arrived(id)),
+  );
+}
+// Groble only sends customers back after a payment. Remember that for the
+// application page, where the notice may still be missing.
+const arrival = "ae-book-arrived";
+async function arrived(id: string) {
+  return (await cookies()).get(arrival)?.value === id;
+}
+export async function arriveBook(id: string) {
+  return action(creation, { id }, async (input) => {
+    if (!(await service.returned(await requireOwner(), input.id))) return;
+    (await cookies()).set(arrival, input.id, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/product/storybook",
+      maxAge: 86400,
+    });
+  });
+}
+export async function checkBook(id: string) {
+  return action(creation, { id }, async (input) =>
+    service.returned(await requireOwner(), input.id),
   );
 }
 export async function retryNotice(data: Application) {
@@ -54,10 +78,21 @@ export async function retryNotice(data: Application) {
     service.retrySms(await requireOwner(), id, season),
   );
 }
-export async function openPayment(data: Application) {
-  return action(application, data, async ({ id, season }) => {
-    const dest = await service.startCheckout(await requireOwner(), id, season);
-    if (dest && dest !== "preview")
+export async function openPayment(data: Application, unpaid?: boolean) {
+  const input = application.extend({ unpaid: z.boolean().optional() });
+  return action(input, { ...data, unpaid }, async ({ id, season, unpaid }) => {
+    const dest = await service.startCheckout(await requireOwner(), id, season, {
+      unpaid,
+      arrived: await arrived(id),
+    });
+    // Pages opened before this release only know payment addresses.
+    if (dest === "waiting" && unpaid === undefined)
+      throw new FlowError(
+        409,
+        "WAITING",
+        "결제를 확인하고 있어요. 이미 결제했다면 다시 결제하지 마세요.",
+      );
+    if (dest && dest !== "preview" && dest !== "waiting")
       (await cookies()).set("ae-book-return", id, {
         httpOnly: true,
         secure: true,

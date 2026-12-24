@@ -128,7 +128,7 @@ test("동화 광고 네 필드, 그로블 ref와 서명 알림, 수동 문자 �
   assert.equal((await worker([], randomUUID())).status, 401);
   assert.equal((await worker(photoParts)).status, 404);
   assert.equal((await worker(complete, key, true)).status, 404);
-  const url = new URL(paymentUrl("https://groble.im/payment/pcum39", order.id));
+  const url = new URL(paymentUrl(book.checkouts.BVfkKG, order.id));
   assert.deepEqual([...url.searchParams.keys()], ["ref"]);
   const raw = JSON.stringify({
     id: randomUUID(),
@@ -137,7 +137,7 @@ test("동화 광고 네 필드, 그로블 ref와 서명 알림, 수동 문자 �
       object: {
         merchantUid: randomUUID(),
         sellerReference: url.searchParams.get("ref"),
-        content: { id: "pcum39", paymentType: "ONE_TIME" },
+        content: { id: "BVfkKG", paymentType: "ONE_TIME" },
         pricing: { currency: "KRW", finalAmount: 4900 },
         payment: { purchasedAt: process.env.AEPISOD_TEST_NOW },
       },

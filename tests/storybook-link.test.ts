@@ -28,6 +28,7 @@ test("그로블이 주문 번호를 버린 결제는 인증한 번호가 같은 
     .resize(64)
     .jpeg()
     .toBuffer();
+  const owners = new Map<string, string>();
   const apply = async (phone: string, open = true) => {
     const hash = randomUUID();
     const { id } = await service.upload(
@@ -53,19 +54,25 @@ test("그로블이 주문 번호를 버린 결제는 인증한 번호가 같은 
       },
       [new File([new Uint8Array(bytes)], "a.jpg", { type: "image/jpeg" })],
     );
+    owners.set(id, hash);
     if (open) await service.startCheckout(hash, id, "newyear");
     return id;
   };
   const jobs: (() => Promise<void>)[] = [];
-  const pay = async (phoneNumber?: string, merchantUid = randomUUID()) => {
+  const pay = async (
+    phoneNumber?: string,
+    merchantUid: string = randomUUID(),
+    ref?: { sellerReference: string; id: string; expect?: number },
+  ) => {
     const raw = JSON.stringify({
       id: randomUUID(),
       type: "payment.completed",
       data: {
         object: {
           merchantUid,
+          ...(ref ? { sellerReference: ref.sellerReference } : {}),
           ...(phoneNumber ? { buyer: { type: "GUEST", phoneNumber } } : {}),
-          content: { id: "pcum39", paymentType: "ONE_TIME" },
+          content: { id: ref?.id ?? "pcum39", paymentType: "ONE_TIME" },
           pricing: { currency: "KRW", finalAmount: 4900 },
           payment: { purchasedAt: new Date().toISOString() },
         },
@@ -88,7 +95,7 @@ test("그로블이 주문 번호를 버린 결제는 인증한 번호가 같은 
       (job) => void jobs.push(job),
       async () => assert.fail(),
     );
-    assert.equal(status, 204);
+    assert.equal(status, ref?.expect ?? 204);
     return jobs.length - before;
   };
   const status = async (id: string) =>
@@ -114,6 +121,30 @@ test("그로블이 주문 번호를 버린 결제는 인증한 번호가 같은 
   assert.equal(await status(other), "pending");
   // A redelivery with new event ids neither pays again nor raises an alert.
   assert.equal(await pay("01011112222", merchant), 0);
+  // Opened once: only an explicit answer reopens payment, never after a return.
+  const hash = owners.get(other)!;
+  const start = (options?: { unpaid?: boolean; arrived?: boolean }) =>
+    service.startCheckout(hash, other, "newyear", options);
+  assert.equal(await start({ unpaid: false }), "waiting");
+  assert.equal(await start({ unpaid: true, arrived: true }), "waiting");
+  assert.equal(await start({ unpaid: true }), null);
+  await assert.rejects(service.erase(hash, other, "newyear", true));
+  assert((await service.storyHome(hash, "newyear"))?.draft?.opened);
+  // Applications saved with either product accept the new checkout by reference.
+  await db.query(
+    "update orders set groble_product_id='pcum39' where creation_id=$1",
+    [other],
+  );
+  const { rows } = await db.query<{ id: string }>(
+    "select id from orders where creation_id=$1",
+    [other],
+  );
+  const ref = { sellerReference: rows[0].id, id: "BVfkKG" };
+  assert.equal(await pay("01000001111", randomUUID(), ref), 1);
+  assert.equal(await status(other), "paid");
+  assert.equal(await start({ unpaid: true }), "waiting");
+  // A second real payment is refused and reported once.
+  assert.equal(await pay(undefined, randomUUID(), { ...ref, expect: 409 }), 1);
   const events = JSON.stringify(
     (await db.query("select type,payload from payment_events")).rows,
   );

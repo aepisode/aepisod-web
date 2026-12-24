@@ -184,7 +184,7 @@ test("동의 전 저장 금지, 정보만 접수, 사진 권한·삭제·금액�
   await service.sawPreview(hash, id, season);
   assert.equal((await db.query("select * from steps")).rows.length, 0);
   const order = (await latest(db, id))!;
-  assert.equal(order.groble_product_id, "pcum39");
+  assert.equal(order.groble_product_id, "BVfkKG");
   await assert.rejects(
     transaction((tx) =>
       applyPayment(tx, { ...localPayment(order), amount: 4901 }),

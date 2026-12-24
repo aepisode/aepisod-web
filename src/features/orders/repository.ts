@@ -2,6 +2,7 @@ import "server-only";
 import type { Session } from "@/server/db";
 import type { Creation, Offer, Order } from "@/server/types";
 import type { Answers, Product, Story, Source } from "@/products/types";
+import { grobleIds } from "@/products/storybook/product";
 import type { PaymentEvent, UnlinkedPayment } from "@/integrations/payment";
 
 export async function offer(
@@ -167,10 +168,10 @@ export async function checkoutByPhone(
 ) {
   const { rows } = await tx.query<{ id: string }>(
     `select o.id from orders o join creations c on c.id=o.creation_id join offers f on f.id=o.offer_id
- where f.manual_limit is not null and o.status='pending' and o.groble_product_id=$2 and o.amount_krw=$3
+ where f.manual_limit is not null and o.status='pending' and o.groble_product_id=any($2::text[]) and o.amount_krw=$3
  and o.checkout_at<=$4::timestamptz+interval '1 minute' and c.delete_after>now() and c.purged_at is null
  and c.answers->>'phone'=$1 limit 2`,
-    [phone, e.productId, e.amount, e.at],
+    [phone, grobleIds, e.amount, e.at],
   );
   return rows.length === 1 ? rows[0].id : undefined;
 }
