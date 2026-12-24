@@ -240,7 +240,9 @@ for (const width of [375, 320, 1280])
           page.getByText("12월 31일까지 · 1월 1일부터 29,900원").first(),
         ).toBeVisible();
         await capture(page, p.slug + (shot ? "/sale" : "/" + width + "-sale"));
-        await button(page, "무료로 먼저 보기").first().tap();
+        const start = button(page, p.sales.startCta);
+        await expect(start).toHaveCount(2);
+        await start.first().tap();
         await quiz(page, p, shot);
         await page.reload();
         await expect(page.getByText("결제하면 열리는 글")).toBeVisible();
@@ -415,10 +417,10 @@ for (const p of products)
     const landing = Object.keys(p.landings).find((k) => k !== "main");
     const path = "/product/" + p.slug + (landing ? "/" + landing : "");
     await page.goto(path);
-    await button(page, "무료로 먼저 보기").first().tap();
+    await button(page, p.sales.startCta).first().tap();
     await button(page, "이전").tap();
     await expect(page).toHaveURL(new RegExp(path + "$"));
-    await button(page, "무료로 먼저 보기").first().tap();
+    await button(page, p.sales.startCta).last().tap();
     await quiz(page, p);
     await button(page, "답 고치기").tap();
     await quiz(page, p);
@@ -440,7 +442,7 @@ test("그림을 불러오지 못해도 시작 가능", async ({ page }) => {
   await page.route("**/portraits.png", (r) => r.abort());
   await page.goto("/product/why");
   await expect(page.getByText(/그림을 불러오지 못했어요/)).toBeVisible();
-  await button(page, "무료로 먼저 보기").first().tap();
+  await button(page, "우리 아이 속마음 보기").first().tap();
   await expect(page.getByRole("radio").first()).toBeVisible();
 });
 test("다른 주인 쿠키로 결제·생성·공유 액션을 직접 요청하면 거절", async ({
@@ -496,7 +498,7 @@ test("소개별 기본 답, 변경, 탭 복원과 생일 다시 입력", async (
   for (const [key, landing] of Object.entries(products[0].landings)) {
     if (key === "main") continue;
     await page.goto("/product/why/" + key);
-    await button(page, "무료로 먼저 보기").first().click();
+    await button(page, "우리 아이 속마음 보기").first().click();
     await expect(
       page
         .getByRole("radio")

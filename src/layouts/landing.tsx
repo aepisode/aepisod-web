@@ -44,7 +44,7 @@ export async function Landing({
       {price ? (
         <div className="start mt-6 space-y-4 text-center">
           <Price price={price} />
-          <StartButton begin={begin} />
+          <StartButton begin={begin} label={p.sales.startCta} />
         </div>
       ) : (
         <section className="mt-6">
@@ -88,7 +88,7 @@ export async function Landing({
         <div className="mt-12 space-y-4 text-center">
           <Price price={price} />
           <p>{shared.priceNote}</p>
-          <StartButton begin={begin} />
+          <StartButton begin={begin} label={p.sales.startCta} />
         </div>
       )}
       <p className="mt-6 text-caption text-ink-sub">{shared.notice}</p>

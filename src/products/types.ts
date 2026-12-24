@@ -70,6 +70,7 @@ export type Product = {
     }
   >;
   sales: {
+    startCta: string;
     listTitle: string;
     benefits: string[];
     sampleChapter: number;
