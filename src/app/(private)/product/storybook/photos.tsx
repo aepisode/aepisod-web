@@ -4,6 +4,8 @@ import { book, type Details, type Draft } from "@/products/storybook/product";
 import { uploadBook } from "@/features/storybook/actions";
 import { unwrap } from "@/blocks/action-result";
 
+import { Screen, Bar, Footer } from "./frame";
+
 type Photo = { file: File; label: string; id: string };
 
 // Bound the multipart request even for five large phone photos. Decoding and
@@ -31,7 +33,7 @@ async function resize(file: File) {
     image.close();
   }
 }
-function Thumbnail({ file }: { file: File }) {
+export function Thumbnail({ file }: { file: File }) {
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const url = URL.createObjectURL(file);
@@ -46,7 +48,7 @@ function Thumbnail({ file }: { file: File }) {
       width={80}
       height={80}
       alt=""
-      className="size-20 rounded-control object-cover"
+      className="size-full rounded-control object-cover"
     />
   );
 }
@@ -56,7 +58,7 @@ export function Photos({
   back,
 }: {
   details: Details;
-  onSaved: (draft: Draft) => void;
+  onSaved: (draft: Draft, file: File) => void;
   back: () => void;
 }) {
   const [photos, setPhotos] = useState<Photo[]>([]);
@@ -99,13 +101,15 @@ export function Photos({
               requestKey,
               version: book.consent,
               guardian: agreed[0],
-              collection: agreed[1],
+              collection: agreed[0],
+              familyPermission: agreed[1],
               overseas: agreed[2],
               labels: photos.map((p) => p.label),
             },
             photos.map((p) => p.file),
           ),
         ),
+        photos[0].file,
       );
     } catch (e) {
       setFailed(true);
@@ -115,115 +119,134 @@ export function Photos({
     }
   }
   return (
-    <fieldset disabled={busy} className="min-w-0">
-      <div className="flex items-center justify-between">
-        <button className="minor" onClick={back}>
-          이전
-        </button>
-        <span className="text-label text-ink-sub tabular-nums">6 / 6</span>
-      </div>
-      <h1 className="title mt-4" tabIndex={-1}>
-        가족사진을 골라 주세요
-      </h1>
-      <p className="mt-3">
-        아이와 가족의 얼굴이 잘 보이는 사진을 1~5장 골라 주세요. 따로 찍은
-        사진도 괜찮아요.
-      </p>
-      <div className="mt-5 space-y-4">
-        {photos.map(({ id, file, label }, i) => (
-          <div key={id} className="flex items-center gap-3">
-            <Thumbnail file={file} />
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-between">
-                <label htmlFor={id} className="text-label">
-                  사진 {i + 1}에 나온 사람
-                </label>
-                <button
-                  className="minor"
-                  onClick={() => setPhotos(photos.filter((p) => p.id !== id))}
-                  aria-label={"사진 " + (i + 1) + " 빼기"}
+    <Screen busy={busy}>
+      <Bar step={6} back={back} />
+      <div className="arrival px-5 pt-4 pb-4">
+        <h1 className="title" tabIndex={-1}>
+          가족사진을 올려 주세요
+        </h1>
+        <p className="mt-2 text-ink-sub">
+          얼굴이 잘 보이는 사진으로 1~5장이면 돼요.
+        </p>
+        <div className="mt-5 grid grid-cols-3 gap-2">
+          {photos.map(({ file, id }, i) => (
+            <div key={id} className="relative aspect-square">
+              <Thumbnail file={file} />
+              {photos.length > 1 && (
+                <span
+                  aria-hidden="true"
+                  className="absolute bottom-2 left-2 rounded-control bg-paper px-2 text-caption"
                 >
-                  빼기
-                </button>
-              </div>
-              <input
-                id={id}
-                value={label}
-                className="field"
-                maxLength={80}
-                placeholder="왼쪽부터 엄마, 아이"
-                onChange={(e) =>
-                  setPhotos(
-                    photos.map((p) =>
-                      p.id === id ? { ...p, label: e.target.value } : p,
-                    ),
-                  )
-                }
-              />
+                  사진 {i + 1}
+                </span>
+              )}
+              <button
+                type="button"
+                className="absolute -top-1 -right-1 grid size-11 place-items-center"
+                aria-label={"사진 " + (i + 1) + " 빼기"}
+                onClick={() => setPhotos(photos.filter((p) => p.id !== id))}
+              >
+                <span
+                  aria-hidden="true"
+                  className="grid size-6 place-items-center rounded-full bg-paper text-heading leading-none"
+                >
+                  ×
+                </span>
+              </button>
             </div>
-          </div>
-        ))}
-        {photos.length < 5 && (
-          <label className="action secondary cursor-pointer has-focus-visible:outline-2">
-            사진 추가 ({photos.length}/5)
+          ))}
+          {photos.length < 5 && (
+            <label className="grid aspect-square cursor-pointer place-items-center rounded-control border border-dashed border-line-strong bg-surface text-label has-focus-visible:outline-2">
+              사진 넣기
+              <input
+                className="sr-only"
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => {
+                  void add(Array.from(e.target.files ?? []));
+                  e.target.value = "";
+                }}
+              />
+            </label>
+          )}
+        </div>
+        {photos.map(({ id, label }, i) => (
+          <label key={id} className="mt-2 flex items-center gap-3 text-label">
+            <span className="shrink-0">
+              사진 {i + 1}
+              <span className="sr-only">에 나온 사람</span>
+            </span>
             <input
-              className="sr-only"
-              type="file"
-              multiple
-              accept="image/jpeg,image/png,image/webp"
-              onChange={(e) => {
-                void add(Array.from(e.target.files ?? []));
-                e.target.value = "";
-              }}
+              value={label}
+              className="field min-h-11 py-2"
+              maxLength={80}
+              placeholder="왼쪽부터 아이, 엄마"
+              onChange={(e) =>
+                setPhotos(
+                  photos.map((p) =>
+                    p.id === id ? { ...p, label: e.target.value } : p,
+                  ),
+                )
+              }
             />
           </label>
-        )}
-      </div>
-      <h2 className="mt-8 text-heading">보호자 동의</h2>
-      <p className="mt-2 text-label text-ink-sub">
-        모두 필수예요. 동의하지 않으면 신청할 수 없어요. {book.erasure}
-      </p>
-      <div className="mt-2 divide-y divide-line">
-        {book.agreements.map(([label, help], i) => (
+        ))}
+        <div className="mt-4 rounded-control bg-surface p-4 text-label text-ink-sub">
+          <h2 className="mb-1 text-body font-semibold text-ink">
+            사진은 동화 만드는 데만 써요
+          </h2>
+          <p>광고나 AI 학습에 쓰지 않아요.</p>
+          <p>다른 고객에게 보이지 않아요.</p>
+          <p>
+            동화를 보내 드리고 7일 안에 원본을 지워요.
+            <br />
+            중간에 그만두면 1시간 안에 지워요.
+          </p>
+        </div>
+        <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3 border-b border-line font-semibold">
+          <input
+            type="checkbox"
+            checked={agreed.every(Boolean)}
+            onChange={(e) => setAgreed(agreed.map(() => e.target.checked))}
+          />
+          모두 동의해요
+        </label>
+        {book.agreements.map((label, i) => (
           <label
             key={label}
-            className="flex cursor-pointer items-start gap-3 py-4"
+            className="flex min-h-12 cursor-pointer items-start gap-3 py-2.5 text-label"
           >
             <input
-              className="mt-1"
+              className="mt-0.5"
               type="checkbox"
               checked={agreed[i]}
               onChange={() =>
                 setAgreed(agreed.map((v, j) => (i === j ? !v : v)))
               }
             />
-            <span>
-              <strong className="font-semibold">{label}</strong>
-              <span className="mt-1 block text-label text-ink-sub">{help}</span>
-            </span>
+            <span>(필수) {label}</span>
           </label>
         ))}
       </div>
-      {error && (
-        <p role="alert" className="error">
-          {error}
-        </p>
-      )}
-      <button
-        className="action mt-4"
-        disabled={
-          !photos.length ||
-          photos.some((p) => !p.label.trim()) ||
-          !agreed.every(Boolean)
-        }
-        onClick={submit}
-      >
-        {busy
-          ? "사진을 확인하고 있어요"
-          : failed
-            ? "다시 시도하기"
-            : "동의하고 사진 올리기"}
-      </button>
-    </fieldset>
+      <Footer error={error}>
+        <button
+          className="action"
+          disabled={
+            busy ||
+            !photos.length ||
+            photos.some((p) => !p.label.trim()) ||
+            !agreed.every(Boolean)
+          }
+          onClick={submit}
+        >
+          {busy
+            ? "사진을 확인하고 있어요"
+            : failed
+              ? "다시 시도하기"
+              : "다 넣었어요"}
+        </button>
+      </Footer>
+    </Screen>
   );
 }

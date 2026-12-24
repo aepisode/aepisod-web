@@ -19,10 +19,11 @@
 - 밝은 화면만 만든다
 
 ## 3. 글자: 제목 Paperlogy, 나머지 Pretendard
-제목 두 가지(`text-display`, `text-title`)에만 `font-title`을 같이 쓴다. Paperlogy는 SIL OFL이고 라이선스 파일은 `src/app/fonts`에 있다.
+제목 두 가지(`text-display`, `text-title`)와 동화 준비율 숫자(`text-progress`)에 `font-title`을 같이 쓴다. Paperlogy는 SIL OFL이고 라이선스 파일은 `src/app/fonts`에 있다.
 
 | 이름 | 크기 / 줄 간격 / 굵기 | 쓰는 자리 |
 |---|---|---|
+| `text-progress` | 64px / 1.1 / 600 | 동화 준비 화면의 백분율 한 곳 |
 | `text-display` | 28px / 1.35 / 600 | 파는 페이지 첫 제목. 한 화면에 한 번 |
 | `text-title` | 24px / 1.4 / 600 | 질문, 카드 제목 |
 | `text-heading` | 18px / 1.5 / 600 | 글 안의 작은 제목, 버튼 |

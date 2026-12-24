@@ -61,11 +61,12 @@ export async function insertOrder(
   price: Offer,
   email: string,
   grobleId: string,
+  sale?: { name: string; closes: string | null },
 ) {
   return (
     await tx.query<Checkout>(
-      `insert into orders(creation_id,product_id,offer_id,landing,source,amount_krw,email,groble_product_id)
-     values($1,$2,$3,$4,$5,$6,$7,$8) returning *`,
+      `insert into orders(creation_id,product_id,offer_id,landing,source,amount_krw,email,groble_product_id,sale_name,sale_ends_at)
+     values($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) returning *`,
       [
         c.id,
         c.product_id,
@@ -75,6 +76,8 @@ export async function insertOrder(
         price.price_krw,
         email,
         grobleId,
+        sale?.name ?? null,
+        sale?.closes ?? null,
       ],
     )
   ).rows[0];
@@ -132,6 +135,8 @@ export async function lockOrder(tx: Session, e: PaymentEvent) {
       Order & {
         owner_key_hash: string;
         expired: boolean;
+        landing: string;
+        sale_ends_at: Date | null;
         manual_limit: number | null;
         product_id: string;
       }
@@ -170,7 +175,7 @@ export async function markPaid(
     [order.id, paymentId, at],
   );
   await tx.query(
-    "update creations set delete_after=$3::timestamptz+interval '1 year',verification=$2,verified_at=case when $2::text is not null then now() end where id=$1",
+    "update creations set delete_after=$3::timestamptz+interval '1 year',verification=coalesce($2,verification),verified_at=case when $2::text is not null then now() else verified_at end where id=$1",
     [order.creation_id, method, at],
   );
 }
@@ -178,8 +183,10 @@ export async function materialsReady(tx: Session, id: string) {
   const { rows } = await tx.query(
     `select 1 from creations c join files f on f.creation_id=c.id
     where c.id=$1 and c.consented_at is not null and f.consent_version=c.consent_version and f.delete_after>now()
-    and c.answers @> '{"guardian":true,"collection":true,"overseas":true}'
-    and c.answers ?& array['story','name','age','family','memory','email'] group by c.id having count(*) between 1 and 5`,
+    and c.verified_at is not null and c.verification='mock-sms' and c.consent_sms->-1->>'result'='sent'
+    and c.answers->>'season'=c.landing and c.answers @> '{"familyPermission":true,"guardian":true,"collection":true,"overseas":true}'
+    and c.answers ?& array['story','name','age','family','memory','email','phone']
+    group by c.id having count(*) between 1 and 5 and count(*)=(c.answers->>'photoCount')::int`,
     [id],
   );
   return rows.length === 1;
@@ -258,7 +265,7 @@ export async function receipt(tx: Session, merchant: string) {
     amount: number;
   }>(
     `
- select p.name,o.source->>'utm_source' as source,t.count,t.amount from orders o join products p on p.id=o.product_id
+ select coalesce(o.sale_name,p.name) as name,o.source->>'utm_source' as source,t.count,t.amount from orders o join products p on p.id=o.product_id
  cross join (select count(*)::int as count,coalesce(sum(amount_krw-refunded_krw),0)::float8 as amount
  from orders where status='paid' and (paid_at at time zone 'Asia/Seoul')::date=(now() at time zone 'Asia/Seoul')::date) t
  where o.groble_payment_id=$1`,

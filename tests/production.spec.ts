@@ -12,6 +12,8 @@ test("운영 서버에 견본, 모의 판매와 결제가 노출되지 않음", 
   for (const path of [
     "/styles",
     "/product/storybook",
+    "/product/storybook/christmas",
+    "/product/storybook/newyear",
     "/admin/storybook",
     "/product/why",
     "/product/talent",
@@ -222,6 +224,8 @@ test("정식 도메인의 방문만 기록하고 Next 화면 이동 뒤에는 �
     "/find",
     "/product/bedtime/start",
     "/product/storybook",
+    "/product/storybook/christmas",
+    "/product/storybook/newyear",
     "/admin/storybook",
   ]) {
     if (page.url() !== origin + "/") {
@@ -274,6 +278,8 @@ test("로컬, 미리보기와 닫힌 화면에는 태그가 없음", async ({
       "/product",
       "/product/bedtime",
       "/product/storybook",
+      "/product/storybook/christmas",
+      "/product/storybook/newyear",
       "/admin/storybook",
       "/product/together/start",
       "/product/why",

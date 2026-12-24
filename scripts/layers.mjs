@@ -61,7 +61,7 @@ const allowed = {
 
 // Only named reads belong in server-rendered screens.
 const reads = {
-  storybook: ["storyHome", "adminQueue", "downloadPhoto"],
+  storybook: ["seasonRoute", "storyHome", "adminQueue", "downloadPhoto"],
   health: ["databaseReady"],
   access: ["owner", "preview"],
 

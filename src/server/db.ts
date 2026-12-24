@@ -157,6 +157,19 @@ export async function initializeDatabase(db: PGlite) {
       await tx.exec(
         await readFile("supabase/migrations/0004_manual_delivery.sql", "utf8"),
       );
+    if (
+      !(
+        await tx.query(
+          "select 1 from information_schema.columns where table_schema='public' and table_name='creations' and column_name='consent_sms'",
+        )
+      ).rows.length
+    )
+      await tx.exec(
+        await readFile(
+          "supabase/migrations/0005_storybook_seasons.sql",
+          "utf8",
+        ),
+      );
     if (process.env.AEPISOD_STORYBOOK_DEMO === "1")
       await tx.exec(
         await readFile("supabase/seed.storybook.local.sql", "utf8"),

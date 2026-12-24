@@ -4,13 +4,12 @@ import { useRouter } from "next/navigation";
 import {
   loginBook,
   requestPhoto,
-  updateBook,
+  recordDelivery,
 } from "@/features/storybook/actions";
 import { unwrap } from "@/blocks/action-result";
 
 type Props =
   | { kind: "login" }
-  | { kind: "verify"; id: string }
   | { kind: "deliver"; id: string }
   | { kind: "photo"; id: string; path: string; label: string };
 export function Controls(props: Props) {
@@ -34,7 +33,7 @@ export function Controls(props: Props) {
             await unwrap(
               loginBook(String(new FormData(e.currentTarget).get("key"))),
             );
-          else await unwrap(updateBook(props.id, props.kind));
+          else await unwrap(recordDelivery(props.id));
           router.refresh();
         } catch (e) {
           setError((e as Error).message);
@@ -55,12 +54,6 @@ export function Controls(props: Props) {
           />
         </label>
       )}
-      {props.kind === "verify" && (
-        <label className="mb-4 flex items-center gap-3">
-          <input type="checkbox" required />
-          법정대리인 동의를 문자로 확인했습니다.
-        </label>
-      )}
       {props.kind === "deliver" && (
         <label className="mb-4 flex items-center gap-3">
           <input type="checkbox" required />
@@ -73,11 +66,9 @@ export function Controls(props: Props) {
       >
         {props.kind === "login"
           ? "관리 화면 열기"
-          : props.kind === "verify"
-            ? "동의 확인함"
-            : props.kind === "deliver"
-              ? "발송 시각 기록"
-              : props.label + " 사진 내려받기"}
+          : props.kind === "deliver"
+            ? "발송 시각 기록"
+            : props.label + " 사진 내려받기"}
       </button>
       {error && (
         <p className="error" role="alert">

@@ -46,6 +46,7 @@ export default defineConfig({
     : {
         env: {
           AEPISOD_STORYBOOK_DEMO: "1",
+          AEPISOD_STORYBOOK_SEASONS: "christmas,newyear",
           STORYBOOK_ADMIN_TOKEN: process.env.TEST_STORYBOOK_TOKEN!,
         },
         command:

@@ -1,0 +1,37 @@
+.wall {
+  position: absolute;
+  inset: -60px -34px auto;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  transform-origin: center 260px;
+  transform: rotate(-6deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .wall > div {
+    animation: float 48s linear infinite;
+  }
+  .wall > div:nth-child(2) {
+    animation-direction: reverse;
+  }
+  .sheet[open] {
+    animation: rise 0.3s cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+  @keyframes float {
+    to {
+      transform: translateY(calc(-100% / 3));
+    }
+  }
+  @keyframes rise {
+    from {
+      transform: translateY(40%);
+    }
+  }
+}
+.sheet {
+  max-height: 95dvh;
+  margin: auto auto 0;
+}
+.sheet::backdrop {
+  background: color-mix(in srgb, var(--color-ink) 45%, transparent);
+}

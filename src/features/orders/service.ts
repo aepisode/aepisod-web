@@ -153,22 +153,29 @@ export async function manualOrder(
   product: string,
   id: string,
   email: string,
+  season: { id: string; name: string; closes: string | null },
 ) {
   const price = await manualSale(tx, product);
   if (!price) throw invalid();
   return orders.insertOrder(
     tx,
-    { id, product_id: product, landing: "main", source: {} },
+    { id, product_id: product, landing: season.id, source: {} },
     price,
     email,
     price.groble_product_id,
+    season,
   );
 }
-export async function manualPayment(tx: Session, id: string, amount: number) {
+export async function manualPayment(
+  tx: Session,
+  id: string,
+  amount: number,
+  now: number,
+) {
   assertLocal();
   const order = await orders.latest(tx, id);
   if (!order || order.amount_krw !== amount) throw invalid();
-  const event = localPayment(order);
+  const event = { ...localPayment(order), at: new Date(now).toISOString() };
   const result = await applyPayment(tx, event);
   if (result.work || result.duplicate) throw invalid();
   return event;
@@ -180,8 +187,13 @@ export async function previewPaymentAlert(event: PaymentEvent) {
   );
   previewDiscord(message(event, summary));
 }
-export function countManual(tx: Session, product: string, stage: string) {
-  return orders.count(tx, { product, landing: "main", source: {} }, stage);
+export function countManual(
+  tx: Session,
+  product: string,
+  stage: string,
+  landing: string,
+) {
+  return orders.count(tx, { product, landing, source: {} }, stage);
 }
 export async function applyPayment(tx: Session, event: PaymentEvent) {
   // The event reservation rolls back with any failed validation or write.
@@ -208,6 +220,8 @@ export async function applyPayment(tx: Session, event: PaymentEvent) {
   if (event.type === "paid") {
     if (
       order.expired ||
+      (order.sale_ends_at &&
+        Date.parse(event.at) >= order.sale_ends_at.getTime()) ||
       order.status !== "pending" ||
       !(order.manual_limit !== null
         ? await orders.materialsReady(tx, order.creation_id)
@@ -219,10 +233,10 @@ export async function applyPayment(tx: Session, event: PaymentEvent) {
         (await orders.manualCount(tx, order.product_id, true)) >=
         order.manual_limit
       )
-        throw new FlowError(409, "FULL", "이번 새해 동화 접수가 끝났어요.");
+        throw new FlowError(409, "FULL", "이번 동화 접수가 끝났어요.");
       await orders.markPaid(tx, order, event.paymentId, null, event.at);
       await orders.retainFiles(tx, order.creation_id);
-      await countManual(tx, order.product_id, "paid");
+      await countManual(tx, order.product_id, "paid", order.landing);
       return { duplicate: false };
     }
     await orders.markPaid(

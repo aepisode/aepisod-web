@@ -28,6 +28,10 @@
   /* 3. 상태 */
   --color-danger: #c0392b;
 
+  --text-progress: 4rem;
+  --text-progress--line-height: 1.1;
+  --text-progress--letter-spacing: -0.03em;
+  --text-progress--font-weight: 600;
   --text-display: 1.75rem;
   --text-display--line-height: 1.35;
   --text-display--letter-spacing: -0.02em;
