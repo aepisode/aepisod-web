@@ -71,9 +71,8 @@ export type Product = {
   >;
   sales: {
     startCta: string;
-    listTitle: string;
-    benefits: string[];
-    sampleChapter: number;
+    benefitTitle: string;
+    benefits: { title: string; description: string }[];
     unlockCta: string;
   };
   sample: Answers;

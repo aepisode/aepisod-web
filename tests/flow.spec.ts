@@ -173,20 +173,18 @@ for (const width of [375, 320, 1280])
               ),
             );
         };
-        const locked = chaptersFor(p)
-          .filter((c) => c.n !== p.sales.sampleChapter)
-          .map((c) => {
-            const passages = c.blocks.flatMap((b) =>
-              "text" in b
-                ? [b.text]
-                : "lines" in b
-                  ? b.lines
-                  : "items" in b
-                    ? b.items
-                    : b.rows.flat(),
-            );
-            return passages.sort((a, b) => b.length - a.length)[0].slice(0, 24);
-          });
+        const locked = chaptersFor(p).map((c) => {
+          const passages = c.blocks.flatMap((b) =>
+            "text" in b
+              ? [b.text]
+              : "lines" in b
+                ? b.lines
+                : "items" in b
+                  ? b.items
+                  : b.rows.flat(),
+          );
+          return passages.sort((a, b) => b.length - a.length)[0].slice(0, 24);
+        });
         const chart = pillars({ year: 2020, month: 4, day: 1 }, 830);
         let sent = false;
         const counts: string[] = [];
@@ -242,6 +240,15 @@ for (const width of [375, 320, 1280])
           new RegExp(p.slug + "\\?utm_source=local"),
         );
         await expect(page.locator("main")).not.toContainText(priceText);
+        await expect(
+          page.getByRole("heading", { name: "자주 묻는 질문" }),
+        ).toBeVisible();
+        await expect(page.locator("main dt")).toHaveText(
+          p.sales.benefits.map((benefit) => benefit.title),
+        );
+        await expect(page.locator("main")).not.toContainText(
+          /견본|자주 묻는 것/,
+        );
         await capture(page, p.slug + (shot ? "/sale" : "/" + width + "-sale"));
         const start = button(page, p.sales.startCta);
         await expect(start).toHaveCount(2);

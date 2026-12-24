@@ -1,11 +1,11 @@
 import { StartButton } from "@/blocks/start-button";
 import { Visit } from "@/app/visit";
 import { sale } from "@/app/sale";
-import { Card, tint } from "@/blocks/common";
-import { Chapters, ChapterBody } from "./reading";
+import { tint } from "@/blocks/common";
+import { Character } from "@/blocks/character";
+import { character } from "@/products/story";
 import type { Search } from "@/products/source";
 import { shared } from "@/products/browser";
-import { salesChapter } from "@/features/results/service";
 import { LegalLinks } from "@/blocks/legal-links";
 
 export async function Landing({
@@ -18,18 +18,16 @@ export async function Landing({
   query: Search;
 }) {
   const { p, price, copy, begin, home } = await sale(slug, landing, query);
-  const sample = p.compose(p.sample);
-  const note = p.sample.name + "는 " + shared.sampleNote;
-  const preview = salesChapter(p.id);
+  const portrait = character(p.sample.character);
   return (
-    <main className="page sales" style={tint(sample.portrait.tint)}>
+    <main className="page sales" style={tint(portrait.tint)}>
       <Visit path={home} />
       <h1 className="whitespace-pre-line font-title text-display">
         {copy.title}
       </h1>
-      <p className="mt-3 text-reading">{copy.description}</p>
-      <div className="preview mt-6">
-        <Card portrait={sample.portrait} title={sample.line} label={note} />
+      <p className="mt-3 text-reading text-pretty">{copy.description}</p>
+      <div className="preview mt-6 overflow-hidden rounded-card">
+        <Character name={portrait.id} second={p.sample.parentCharacter} />
       </div>
       {price ? (
         <div className="start mt-6">
@@ -42,28 +40,17 @@ export async function Landing({
         </section>
       )}
       <section className="mt-12">
-        <h2 className="title">무료 이야기 견본</h2>
-        <p className="mt-4 text-reading">{sample.sections[0].paragraphs[0]}</p>
-        <p className="mt-4 text-reading">{sample.sections[1].paragraphs[0]}</p>
-      </section>
-      <section className="mt-12">
-        <h2 className="title">{p.sales.listTitle}</h2>
-        <ul className="mt-4 list-disc pl-5">
-          {p.sales.benefits.map((b) => (
-            <li key={b}>{b}</li>
+        <h2 className="title">{p.sales.benefitTitle}</h2>
+        <dl className="mt-4 divide-y divide-line">
+          {p.sales.benefits.map(({ title, description }) => (
+            <div key={title} className="py-4 last:pb-0">
+              <dt className="text-heading">{title}</dt>
+              <dd className="mt-2 text-pretty text-ink-sub">{description}</dd>
+            </div>
           ))}
-        </ul>
-        <details className="mt-4">
-          <summary className="minor">장 목록 보기</summary>
-          <Chapters items={sample.chapters} />
-        </details>
+        </dl>
       </section>
-      <section className="mt-12">
-        <h2 className="title">유료 이야기 견본</h2>
-        <p className="mt-2 text-label text-ink-sub">{note}</p>
-        <ChapterBody chapter={preview} portrait={sample.portrait} />
-      </section>
-      <h2 className="title mt-12">자주 묻는 것</h2>
+      <h2 className="title mt-12">자주 묻는 질문</h2>
       <div className="mt-4 divide-y divide-line">
         {shared.faq.map(({ q, a }) => (
           <details key={q}>

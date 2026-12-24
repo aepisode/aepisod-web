@@ -8,9 +8,7 @@ import {
   orderStatus,
   resultOrder,
 } from "@/features/orders/service";
-import { getProduct } from "@/products/registry";
 import {
-  sampleBook,
   completeText,
   generate,
   textEngine,
@@ -160,9 +158,4 @@ export async function sendAgain(id: string, hash: string) {
   const data = await result(id, hash);
   if (!data.full.length || data.mail !== "failed") throw invalid();
   await notify(id, hash, true);
-}
-
-export function salesChapter(id: string) {
-  const p = getProduct(id)!;
-  return sampleBook(id).chapters[p.sales.sampleChapter - 1];
 }

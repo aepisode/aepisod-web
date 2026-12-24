@@ -64,7 +64,7 @@ const reads = {
   access: ["owner", "preview"],
 
   orders: ["available", "saleInfo", "returnToOrder"],
-  results: ["result", "salesChapter"],
+  results: ["result"],
   sharing: ["shared"],
 };
 
