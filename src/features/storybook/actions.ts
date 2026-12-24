@@ -16,14 +16,14 @@ const application = creation.extend({ season });
 type Application = z.infer<typeof application>;
 export async function trackBook(
   id: Season,
-  stage: "start" | "selected",
+  stage: "visit" | "start" | "selected",
   source: Record<string, string> = {},
 ) {
   return action(
     z.strictObject({
       season,
       source: z.record(z.string(), z.string()),
-      stage: z.enum(["start", "selected"]),
+      stage: z.enum(["visit", "start", "selected"]),
     }),
     { season: id, stage, source },
     async (input) => {

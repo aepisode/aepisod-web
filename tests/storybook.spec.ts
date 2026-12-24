@@ -29,6 +29,9 @@ async function start(page: Page, id: Season, width = 375) {
     path + "/" + id + (id === "christmas" ? ad : ""),
   );
   if (id === "christmas") {
+    await page.waitForFunction(() =>
+      sessionStorage.getItem("ae-book-visit-christmas"),
+    );
     await page.reload();
     await page.goto(path + "/" + id);
   }
@@ -223,7 +226,7 @@ for (const id of ["christmas", "newyear"] as const)
         .getByText(id === "christmas" ? /utm_content=a_collage/ : /직접 방문/)
         .locator("..");
       await expect(entry).toContainText(
-        "시작 1 · 사진 1 · 50% 1 · 결제 클릭 2 · 완료 1",
+        "방문 1 · 시작 1 · 사진 1 · 50% 1 · 결제 클릭 2 · 완료 1",
       );
       await expect(order.getByText(/내려받기/)).toHaveCount(0);
       const endpoint = "/api/storybook/orders";

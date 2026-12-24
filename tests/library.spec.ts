@@ -2,6 +2,7 @@ import { test, expect } from "@playwright/test";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import type { Article } from "../src/library/catalog";
 import { drawSheets } from "../src/library/sheets";
+import { clarity, ga, intercept, waitForVisit } from "./measurement";
 
 const root = "src/library/content/";
 const docs: Article[] = readdirSync(root).map((f) =>
@@ -434,7 +435,8 @@ test("도안 55장 키보드 선택·인쇄, 이름 처리와 미로 교체", as
         "clarity" in window,
       ]),
     );
-    expect(stored.endsWith("false,false]")).toBe(true);
+    // Printables report the visit to GA only. Nothing replays the name field.
+    expect(stored.endsWith("true,false]")).toBe(true);
     for (const sample of samples.filter(Boolean)) {
       const data =
         stored +
@@ -445,9 +447,54 @@ test("도안 55장 키보드 선택·인쇄, 이름 처리와 미로 교체", as
       ).toBe(false);
     }
   }
-  expect(requests.filter((r) => !r.startsWith('["' + origin + "/"))).toEqual(
-    [],
-  );
+  expect(
+    requests.filter(
+      (r) =>
+        !r.startsWith('["' + origin + "/") && !r.startsWith('["' + ga + '"'),
+    ),
+  ).toEqual([]);
   expect(errors).toEqual([]);
   expect(count).toBe(55);
+});
+
+test("검색 유입은 서비스 이름만, 인쇄 화면은 조회만 기록", async ({ page }) => {
+  const requests = await intercept(page, on);
+  const guide = docs.find((d) => d.section === "guide")!.slug;
+  const sent = (part: string) => requests.filter((r) => r.url.includes(part));
+  const payload = () => requests.map((r) => r.payload).join("\n");
+  for (const [path, options, source] of [
+    ["/guide", { referer: "https://search.naver.com/?query=private" }, "naver"],
+    ["/print", { referer: origin + "/result/private-order" }, ""],
+    [
+      "/guide/" + guide + "?utm_source=meta&utm_term=private#private",
+      {},
+      "meta",
+    ],
+  ] as const) {
+    await page.goto("about:blank");
+    requests.length = 0;
+    await page.goto(origin + path, options);
+    await waitForVisit(requests);
+    await expect(page).toHaveURL(origin + path.split("?")[0]);
+    expect(requests.filter((r) => r.url === ga)).toHaveLength(1);
+    expect(requests.filter((r) => r.url === clarity)).toHaveLength(1);
+    expect(payload()).not.toContain("private");
+    if (source) expect(payload()).toContain(source);
+  }
+  await page.goto("about:blank");
+  requests.length = 0;
+  await page.goto(origin + "/print/name-tags");
+  await page.getByLabel("아이 이름", { exact: true }).fill("별윤솔");
+  await expect
+    .poll(() => sent(".google-analytics.com/g/collect").length)
+    .toBeGreaterThan(0);
+  await page
+    .getByRole("button", { name: /인쇄하기/ })
+    .first()
+    .focus();
+  await page.goto("about:blank");
+  expect(sent("clarity.ms")).toEqual([]);
+  // The stand-in script reads inputs on purpose; only the real tag proves this.
+  if (process.env.AEPISOD_TAG_FIXTURES)
+    expect(payload()).not.toContain("별윤솔");
 });
