@@ -5,7 +5,6 @@ import { Card, tint } from "@/blocks/common";
 import { Chapters, ChapterBody } from "./reading";
 import type { Search } from "@/products/source";
 import { shared } from "@/products/browser";
-import { consent } from "@/server/editorial";
 import { salesChapter } from "@/features/results/service";
 import { LegalLinks } from "@/blocks/legal-links";
 
@@ -42,7 +41,6 @@ export async function Landing({
           이야기는 계속 볼 수 있어요
         </section>
       )}
-      <p className="mt-4 text-caption text-ink-sub">{consent.intro}</p>
       <section className="mt-12">
         <h2 className="title">무료 이야기 견본</h2>
         <p className="mt-4 text-reading">{sample.sections[0].paragraphs[0]}</p>

@@ -85,7 +85,6 @@ export type Source = {
   source: Record<string, string>;
 };
 export type ConsentCopy = {
-  intro: string;
   instructions: string;
   items: { title: string; body: string }[];
   notice: string;

@@ -20,12 +20,11 @@ export const legalReady = texts.every(
       t.replace(/\[[^\]]+\]\(https?:[^)]+\)/g, ""),
     ),
 );
-const [, intro = "", checkout = "", notice = "", image = ""] = copy
+const [, , checkout = "", notice = "", image = ""] = copy
   .split(/^## .*\n/gm)
   .map((s) => s.trim());
 const [instructions, ...items] = checkout.split(/^- \[ \] /gm);
 export const consent = {
-  intro,
   instructions: instructions.trim(),
   notice,
   image,
