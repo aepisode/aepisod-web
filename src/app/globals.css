@@ -124,8 +124,8 @@
 
 /* 짧은 화면에서도 가격과 예시를 먼저 읽을 수 있게 그림 높이만 줄인다. */
 @media (max-height: 700px) {
-  .sales { @apply pt-2; }
-  .sales h1, .sales .preview, .sales .start { @apply mt-3; }
+  .sales { @apply pt-4; }
+  .sales .preview, .sales .start { @apply mt-3; }
   .sales .preview article > div:last-child { @apply py-3; }
   .sales .start > div { @apply mb-2; }
   .preview .bg-tint { @apply h-32; }

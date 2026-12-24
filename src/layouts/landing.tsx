@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { StartButton } from "@/blocks/start-button";
 import { Visit } from "@/app/visit";
 import { sale } from "@/app/sale";
@@ -28,13 +27,7 @@ export async function Landing({
     <main className="page sales" style={tint(sample.portrait.tint)}>
       <Visit path={home} />
       {price && <PriceClock price={price} />}
-      <header className="flex items-center justify-between">
-        <span className="text-heading">애피소드</span>
-        <Link className="minor" href="/product">
-          전체 상품
-        </Link>
-      </header>
-      <h1 className="mt-6 whitespace-pre-line font-title text-display">
+      <h1 className="whitespace-pre-line font-title text-display">
         {copy.title}
       </h1>
       <p className="mt-3 text-reading">{copy.description}</p>
