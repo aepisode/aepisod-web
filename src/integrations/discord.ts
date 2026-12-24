@@ -53,6 +53,13 @@ export function message(event: PaymentEvent, receipt: Receipt) {
     won(today.amount)
   );
 }
+export function unlinkedMessage(amount: number) {
+  return (
+    "확인 필요 · " +
+    won(amount) +
+    " 결제를 신청과 연결하지 못했어요.\n사진은 신청 1시간 뒤 지워져요. 그로블 주문과 https://aepisod.com/admin/storybook 의 번호를 바로 비교해 주세요."
+  );
+}
 export async function discord(content: string) {
   const target = process.env.DISCORD_PAYMENT_WEBHOOK_URL;
   if (!target) return;

@@ -17,6 +17,22 @@ export type PaymentEvent = {
   | { type: "refunded"; refund: number; at: string; partial: boolean }
 );
 
+// A sales page can drop our reference. The phone only travels in memory, beside
+// the event, so it can never be stored with the payment.
+export type UnlinkedPayment = {
+  eventId: string;
+  uid: string;
+  paymentId: string;
+  amount: number;
+  productId: string;
+  type: "unlinked";
+  at: string;
+};
+function buyerPhone(value?: string) {
+  const digits = (value ?? "").replace(/\D/g, "").replace(/^820?/, "0");
+  return /^010\d{8}$/.test(digits) ? digits : undefined;
+}
+
 function channel(slug: string) {
   const prefix = "GROBLE_" + slug.toUpperCase();
   return {
@@ -110,6 +126,10 @@ const envelope = z.object({
     object: z.object({
       merchantUid: id,
       sellerReference: z.string().regex(reference).optional(),
+      buyer: z
+        .object({ phoneNumber: z.string().max(40).optional() })
+        .optional()
+        .catch(undefined),
       content: z.object({ id, paymentType: z.literal("ONE_TIME") }),
       pricing: z.object({ currency: z.literal("KRW"), finalAmount: money }),
       payment: z.object({ purchasedAt: z.iso.datetime({ offset: true }) }),
@@ -127,7 +147,9 @@ const envelope = z.object({
     }),
   }),
 });
-export async function verifyGroble(request: Request): Promise<PaymentEvent> {
+export async function verifyGroble(
+  request: Request,
+): Promise<{ event: PaymentEvent | UnlinkedPayment; phone?: string }> {
   const key = process.env.GROBLE_WEBHOOK_SECRET;
   if (!key)
     throw new FlowError(503, "NOT_CONFIGURED", "결제 연결을 준비하고 있어요.");
@@ -176,26 +198,31 @@ export async function verifyGroble(request: Request): Promise<PaymentEvent> {
     amount: o.pricing.finalAmount,
     productId: o.content.id,
   };
-  if (
-    type === "payment.completed" &&
-    o.sellerReference &&
-    z.uuid().safeParse(o.sellerReference).success
-  )
-    return {
-      ...event,
-      type: "paid",
-      orderId: o.sellerReference,
-      at: o.payment.purchasedAt,
-    };
+  if (type === "payment.completed") {
+    const at = o.payment.purchasedAt;
+    if (!o.sellerReference)
+      return {
+        event: { ...event, type: "unlinked", at },
+        phone: buyerPhone(o.buyer?.phoneNumber),
+      };
+    if (z.uuid().safeParse(o.sellerReference).success)
+      return {
+        event: { ...event, type: "paid", orderId: o.sellerReference, at },
+      };
+  }
   if (type === "payment.cancel_requested" && o.cancelRequest)
-    return { ...event, type: "cancel", at: o.cancelRequest.requestedAt };
+    return {
+      event: { ...event, type: "cancel", at: o.cancelRequest.requestedAt },
+    };
   if (type === "payment.refunded" && o.refund)
     return {
-      ...event,
-      type: "refunded",
-      refund: o.refund.amount,
-      at: o.refund.refundedAt,
-      partial: o.refund.partialRefund,
+      event: {
+        ...event,
+        type: "refunded",
+        refund: o.refund.amount,
+        at: o.refund.refundedAt,
+        partial: o.refund.partialRefund,
+      },
     };
   throw invalid();
 }

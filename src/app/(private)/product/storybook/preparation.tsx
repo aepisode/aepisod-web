@@ -259,6 +259,10 @@ function Payment({
       <p className="mb-3 text-caption text-ink-sub">
         결제와 판매자 정보는 그로블 결제 화면에서 확인할 수 있어요
       </p>
+      <p className="mb-3 text-label">
+        그로블에서도 신청할 때 적은 휴대폰 번호로 인증해 주세요. 번호가 다르면
+        신청을 찾는 데 시간이 걸려요.
+      </p>
       <button disabled={busy} className="action" onClick={go}>
         동화 만들기 시작
       </button>

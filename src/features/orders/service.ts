@@ -8,6 +8,7 @@ import {
   windowFor,
   verifyGroble,
   type PaymentEvent,
+  type UnlinkedPayment,
 } from "@/integrations/payment";
 import { products, getProduct } from "@/products/registry";
 import { validAnswers } from "@/products/story";
@@ -15,7 +16,12 @@ import { campaign } from "@/products/source";
 import type { Answers, Source } from "@/products/types";
 import { consent } from "@/server/editorial";
 import { quote } from "@/integrations/pricing";
-import { discord, message, previewDiscord } from "@/integrations/discord";
+import {
+  discord,
+  message,
+  previewDiscord,
+  unlinkedMessage,
+} from "@/integrations/discord";
 
 import * as orders from "./repository";
 
@@ -298,6 +304,27 @@ export async function pay(
   });
 }
 
+// Without our reference, link only a single waiting application whose guardian
+// phone equals the phone Groble verified. Otherwise keep the payment for review.
+async function linkPayment(payment: UnlinkedPayment, phone?: string) {
+  const event = await transaction(async (tx) => {
+    if (await orders.knownPayment(tx, payment.paymentId)) return "duplicate";
+    const orderId = phone && (await orders.checkoutByPhone(tx, phone, payment));
+    return orderId ? { ...payment, type: "paid" as const, orderId } : undefined;
+  });
+  if (event === "duplicate") return { duplicate: true };
+  if (event)
+    try {
+      const { duplicate } = await transaction((tx) => applyPayment(tx, event));
+      return { duplicate, event };
+    } catch (e) {
+      if (!(e instanceof FlowError)) throw e;
+    }
+  return {
+    duplicate: !(await transaction((tx) => orders.recordEvent(tx, payment))),
+  };
+}
+
 type Schedule = (job: () => Promise<void>) => void;
 export async function receiveGroble(
   request: Request,
@@ -305,12 +332,29 @@ export async function receiveGroble(
   start: (id: string, hash: string) => Promise<void>,
 ) {
   try {
-    const event = await verifyGroble(request);
-    if (process.env.NODE_ENV === "production" && event.productId !== "pcum39")
+    const { event: received, phone } = await verifyGroble(request);
+    if (
+      process.env.NODE_ENV === "production" &&
+      received.productId !== "pcum39"
+    )
       throw invalid();
-    const { duplicate, work } = await transaction((tx) =>
-      applyPayment(tx, event),
-    );
+    let event: PaymentEvent, duplicate: boolean;
+    let work: { id: string; hash: string } | undefined;
+    if (received.type === "unlinked") {
+      const linked = await linkPayment(received, phone);
+      if (!linked.event) {
+        if (!linked.duplicate)
+          schedule(() => discord(unlinkedMessage(received.amount)));
+        return new Response(null, { status: 204 });
+      }
+      event = linked.event;
+      duplicate = linked.duplicate;
+    } else {
+      event = received;
+      ({ duplicate, work } = await transaction((tx) =>
+        applyPayment(tx, received),
+      ));
+    }
     if (!duplicate) {
       // Both tasks start after commit. Notification failure cannot roll back a purchase.
       schedule(async () => {
