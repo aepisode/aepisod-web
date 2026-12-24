@@ -1,0 +1,61 @@
+/* 이름의 글자에 따라 서로 다른 글꼴 조각을 요청하지 않는다. */
+@font-face {
+  font-family: "Sheet Pretendard";
+  src: url("../../node_modules/pretendard/dist/web/variable/woff2/PretendardVariable.woff2")
+    format("woff2");
+  font-weight: 45 920;
+  font-display: swap;
+}
+.worksheets input,
+.sheet svg {
+  font-family: "Sheet Pretendard", sans-serif;
+}
+.sheet svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@media (scripting: none) {
+  .worksheets .controls {
+    display: none;
+  }
+}
+@page worksheet {
+  size: A4;
+  margin: 0;
+}
+@media print {
+  body:has(.worksheets)
+    :is(
+      header,
+      footer,
+      aside,
+      main > article > :not(.worksheets),
+      .worksheets > :not(section),
+      .worksheets > section > :not(.sheet)
+    ),
+  .worksheets:has([data-print]) > section:not([data-print]) {
+    display: none !important;
+  }
+  body:has(.worksheets),
+  main:has(.worksheets),
+  .worksheets,
+  .worksheets > section,
+  .sheet {
+    page: worksheet;
+    padding: 0 !important;
+    margin: 0 !important;
+    max-width: none !important;
+    min-height: 0 !important;
+  }
+  .sheet {
+    background: transparent;
+    break-inside: avoid;
+  }
+  .sheet svg {
+    width: 210mm;
+    height: 296mm;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

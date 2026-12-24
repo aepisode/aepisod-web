@@ -1,0 +1,71 @@
+@reference "../app/globals.css";
+.reading {
+  @apply text-reading;
+  section {
+    @apply mt-12 scroll-mt-6;
+  }
+  h2 {
+    @apply mb-4 font-title text-title;
+  }
+  h3 {
+    @apply mt-6 mb-1 text-heading;
+  }
+  strong {
+    @apply font-semibold;
+  }
+  p,
+  ul,
+  ol,
+  [role="region"] {
+    @apply mb-4;
+  }
+  ul,
+  ol {
+    @apply pl-5;
+  }
+  ul {
+    list-style: disc;
+  }
+  ol {
+    list-style: decimal;
+  }
+  li + li {
+    @apply mt-2;
+  }
+  summary {
+    @apply cursor-pointer py-3 text-body text-ink-sub;
+  }
+  a {
+    @apply underline underline-offset-4;
+  }
+  [role="region"] {
+    @apply overflow-x-auto;
+  }
+  table {
+    @apply w-full text-left text-body tabular-nums;
+  }
+  th,
+  td {
+    @apply min-w-24 border-b border-line py-3 pr-3 align-top;
+    overflow-wrap: normal;
+  }
+  th {
+    @apply border-ink font-semibold;
+  }
+}
+.reading [role="region"] {
+  scrollbar-color: var(--color-line-strong) var(--color-surface);
+}
+.reading tr > :first-child {
+  position: sticky;
+  left: 0;
+  background: var(--color-paper);
+  max-width: 36vw;
+}
+.reading table:has(th:nth-child(4)) :is(th, td):not(:first-child) {
+  @apply min-w-32;
+}
+.reading [role="region"]:has(th:nth-child(4))::before {
+  content: "표를 좌우로 스크롤할 수 있어요.";
+  @apply sticky left-0 mb-2 block text-label text-ink-sub;
+}
