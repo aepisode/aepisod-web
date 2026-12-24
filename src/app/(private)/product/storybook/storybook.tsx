@@ -50,9 +50,6 @@ function Start({ season }: { season: Season }) {
             </div>
           ))}
         </div>
-        <small className="absolute right-3 bottom-3 rounded-control bg-paper/95 px-2.5 py-1 text-caption">
-          예시 그림이에요
-        </small>
       </div>
       <div className="px-5 pt-4 pb-6">
         <h1 className="font-title text-display">
@@ -311,7 +308,6 @@ export function Storybook({
               <>
                 <Start season={season} />
                 {display.pixel && <Measurement pixel={display.pixel} />}
-                <div className="px-5">{legal}</div>
               </>
             ) : (
               <>
@@ -465,6 +461,7 @@ export function Storybook({
               </button>
             </Footer>
           </Screen>
+          {step === 0 && <div className="px-5">{legal}</div>}
         </form>
       )}
     </div>
