@@ -25,13 +25,9 @@ AEPISOD_HEALTH_TOKEN="$(date +%s).$(openssl rand -hex 32)"
 printf '%s' "$AEPISOD_HEALTH_TOKEN" | pbcopy
 ```
 
-입력 후 클립보드를 비운다. Aside가 전용 계정과 프로젝트가 연결된 환경에서 저장소 루트의 [운영 배포 명령](https://vercel.com/docs/cli/deploy)을 실행하고 도메인 `aepisod.com`을 연결한다. 첫 배포도 운영으로 나갈 수 있다.
+입력 후 클립보드를 비운다. 환경변수는 다음 배포부터 적용된다.
 
-```sh
-vercel deploy --prod --scope "$AEPISOD_SCOPE"
-```
-
-`AEPISOD_SCOPE`는 Aside 셸에서 지정하는 전용 계정 또는 팀의 실제 slug다. 앱 환경변수가 아니다.
+`main`에 머지하면 Vercel 프로젝트 `simforme/aepisod-web`이 운영에 자동 배포한다. 다른 브랜치를 올리면 미리보기가 만들어진다. 운영 비밀값은 미리보기에 전달되지 않는다. 복구 방법은 [동화 배포 규칙](storybook.md#보관과-배포)을 따른다.
 
 ## 배포 뒤 확인
 
