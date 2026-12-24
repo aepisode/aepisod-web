@@ -37,7 +37,7 @@ async function start(page: Page, id: Season, width = 375) {
   const main = page.locator("main");
   await expect(main).not.toContainText(/무료|원|4,900/);
   await expect(main).toContainText(sale.title);
-  await expect(main).toContainText("예시 그림이에요");
+  await expect(main).not.toContainText("예시 그림이에요");
   if (width === 375) await shot(page, id, "01-start");
   await page.getByRole("button", { name: "우리 아이 동화 만들기" }).tap();
   await expect(

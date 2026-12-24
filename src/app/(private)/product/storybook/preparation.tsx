@@ -111,9 +111,6 @@ export function Received({
           ]}
           done={draft.smsSent ? 2 : 1}
         />
-        <p className="mt-3 text-caption text-ink-sub">
-          원본 사진은 동화를 보내 드린 뒤 7일 안에 지워요.
-        </p>
       </div>
     </section>
   );

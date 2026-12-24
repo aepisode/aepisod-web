@@ -63,10 +63,6 @@ export function SellerInfo({ s }: { s: Seller }) {
           {s.email}
         </a>
       </p>
-      <p>
-        환불이나 사진 삭제는 신청한 이메일에서 위 주소로 신청일과 요청 내용을
-        보내 주세요. 사진은 첨부하지 마세요.
-      </p>
       <p>호스팅 Vercel Inc.</p>
     </footer>
   );
