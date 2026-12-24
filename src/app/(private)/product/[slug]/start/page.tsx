@@ -1,7 +1,6 @@
 import { sale } from "@/app/sale";
-import { owner } from "@/features/access/service";
-import { draft } from "@/features/answers/service";
-import { Notice, tint } from "@/blocks/common";
+import { consent } from "@/server/editorial";
+import { Notice } from "@/blocks/common";
 import { Questions } from "@/questions/questions";
 import { suffix } from "@/products/source";
 
@@ -17,18 +16,19 @@ export default async function Start({
     query,
     true,
   );
-  if (!price) return <Notice title="지금은 판매를 쉬고 있어요" />;
-  const saved = await draft(await owner(), p, landing);
+  if (!price)
+    return (
+      <Notice title="지금은 판매를 쉬고 있어요">
+        이미 사신 이야기는 계속 볼 수 있어요
+      </Notice>
+    );
   return (
-    <main className="page" style={tint(p.tint)}>
+    <main className="page">
       <Questions
-        questions={p.questions}
-        product={p.id}
-        character={p.character}
-        landing={landing}
+        source={{ product: p.id, landing, source }}
         home={home + suffix(source)}
-        source={source}
-        saved={saved}
+        price={price}
+        copy={consent}
       />
     </main>
   );

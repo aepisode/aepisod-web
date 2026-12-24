@@ -1,0 +1,87 @@
+import "server-only";
+import type { PaymentEvent } from "./payment";
+
+export type Receipt = {
+  name: string;
+  source?: string;
+  today: { count: number; amount: number };
+};
+const won = (n: number) => n.toLocaleString("ko-KR") + "원";
+export function message(event: PaymentEvent, receipt: Receipt) {
+  const { name, source, today } = receipt;
+  if (event.type === "cancel")
+    return "취소 요청 · " + name + " · " + won(event.amount);
+  if (event.type === "refunded")
+    return (
+      "환불 완료 · " +
+      name +
+      " · " +
+      won(event.refund) +
+      (event.partial ? " · 일부 환불" : " · 전액 환불")
+    );
+  const clock = new Intl.DateTimeFormat("ko-KR", {
+    timeZone: "Asia/Seoul",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+  }).format(new Date(event.at));
+  // Only registered campaign codes may appear in public channel text.
+  const label =
+    source &&
+    ["google", "naver", "kakao", "instagram", "facebook", "meta"].includes(
+      source,
+    )
+      ? " · " + source
+      : "";
+  return (
+    "결제 완료 · " +
+    name +
+    " · " +
+    won(event.amount) +
+    "\n" +
+    clock +
+    " (한국)" +
+    label +
+    "\n오늘 " +
+    today.count +
+    "건 · " +
+    won(today.amount)
+  );
+}
+export async function discord(content: string) {
+  const target = process.env.DISCORD_PAYMENT_WEBHOOK_URL;
+  if (!target) return;
+  try {
+    const url = new URL(target);
+    const local =
+      process.env.NODE_ENV === "test" &&
+      url.hostname === "127.0.0.1" &&
+      url.protocol === "http:";
+    if (!local) {
+      if (
+        process.env.NODE_ENV !== "production" ||
+        process.env.AEPISOD_E2E === "1"
+      )
+        return;
+      if (
+        url.origin !== "https://discord.com" ||
+        !url.pathname.startsWith("/api/webhooks/")
+      )
+        throw Error();
+    }
+    const response = await fetch(url, {
+      method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(local ? 150 : 2500),
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content, allowed_mentions: { parse: [] } }),
+    });
+    if (!response.ok) throw Error();
+  } catch {
+    console.error("디스코드 결제 알림을 보내지 못했습니다.");
+  }
+}

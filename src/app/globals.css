@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+@import "pretendard/dist/web/variable/pretendardvariable.css";
 @source not "../../.claude";
 @source not "../../docs";
 
@@ -124,6 +124,18 @@
 
 /* 짧은 화면에서도 가격과 예시를 먼저 읽을 수 있게 그림 높이만 줄인다. */
 @media (max-height: 700px) {
+  .sales { @apply pt-2; }
+  .sales h1, .sales .preview, .sales .start { @apply mt-3; }
+  .sales .preview article > div:last-child { @apply py-3; }
+  .sales .start > div { @apply mb-2; }
   .preview .bg-tint { @apply h-32; }
-  .preview img { @apply size-40; }
+  .preview .bg-tint > div { @apply max-w-40; }
 }
+summary {cursor:pointer}
+@layer components {
+ .choice { @apply flex min-h-14 cursor-pointer items-center justify-between gap-2 rounded-control bg-surface px-4 py-3 font-medium transition duration-150 has-checked:bg-tint has-checked:inset-ring-2 has-checked:inset-ring-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary; }
+ .choice input, input[type=checkbox] { @apply size-5 shrink-0 accent-primary; }
+ @media (prefers-reduced-motion:no-preference){.choice:active{scale:.98}}
+}
+
+h1[tabindex="-1"]:focus {outline:none}

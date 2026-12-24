@@ -46,6 +46,13 @@ export async function checkServer(db: Session, login: boolean) {
       and has_table_privilege('public.product_report', 'SELECT')
       and has_function_privilege('public.open_offers(text)', 'EXECUTE')
       and has_function_privilege('public.purge_creation(uuid)', 'EXECUTE')
+      and has_function_privilege('public.purge_expired()', 'EXECUTE')
+      and has_table_privilege('public.funnel', 'SELECT')
+      and has_table_privilege('public.funnel', 'INSERT')
+      and has_table_privilege('public.funnel', 'UPDATE')
+      and has_table_privilege('public.access_keys', 'SELECT')
+      and has_table_privilege('public.access_keys', 'INSERT')
+      and has_table_privilege('public.access_keys', 'DELETE')
       and not has_table_privilege('public.products', 'INSERT,UPDATE,DELETE')
       and not has_table_privilege('public.offers', 'INSERT,UPDATE,DELETE')
   `,

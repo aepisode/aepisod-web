@@ -42,10 +42,10 @@ export function Card({
       style={tint(portrait.tint)}
       className="overflow-hidden rounded-card bg-paper text-center shadow-raised"
     >
-      <Character name={portrait.character} />
+      <Character name={portrait.character} second={portrait.parentCharacter} />
       <div className="px-5 py-6">
         <p className="text-label text-ink-sub">{label ?? portrait.name}</p>
-        <h2 className="title mt-2">{title}</h2>
+        <h2 className="title mt-2">“{title}”</h2>
         {body && <p className="mt-3 text-reading">{body}</p>}
       </div>
     </article>

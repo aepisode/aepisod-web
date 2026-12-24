@@ -40,7 +40,10 @@ export default defineConfig({
         },
       ]
     : {
-        command: "AEPISOD_E2E=1 npm run dev -- -p 3417",
+        command:
+          "AEPISOD_E2E=1 AEPISOD_TEXT=partial AEPISOD_TEST_NOW=2026-12-24T12:00:00+09:00 AEPISOD_E2E_STORE=" +
+          Date.now() +
+          "  npm run dev -- -p 3417",
         url: baseURL,
       },
 });

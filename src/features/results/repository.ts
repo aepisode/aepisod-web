@@ -1,44 +1,38 @@
 import "server-only";
 import type { Session } from "@/server/db";
-import type { Block } from "@/products/types";
-
-type Step = { access: "free" | "paid"; status: string; blocks: Block[] };
-
+import type { Story, Chapter } from "@/products/types";
+import type { Plan } from "@/integrations/text";
+export type Step = {
+  key: string;
+  status: string;
+  failures: number;
+  blocks: Chapter[] | Plan | Story[];
+};
 export async function visibleSteps(tx: Session, id: string, paid: boolean) {
   return (
     await tx.query<Step>(
-      `select distinct on (access) access,status,blocks from steps
-     where creation_id=$1 and (access='free' or $2) order by access,revision desc`,
+      "select key,status,failures,blocks from steps where creation_id=$1 and (access='free' or $2) order by key",
       [id, paid],
     )
   ).rows;
 }
-
-export async function markViewed(tx: Session, id: string) {
+export async function seal(tx: Session, id: string) {
   await tx.query(
-    `update creations set first_viewed_at=now() where id=$1
-     and exists(select 1 from steps where creation_id=$1 and access='free' and status='done')`,
+    "insert into steps(creation_id,key,access,status,finished_at) values($1,'full','paid','done',now()) on conflict do nothing",
     [id],
   );
 }
-
 type Claim = { id: string; attempts: number };
-export async function claim(
-  tx: Session,
-  id: string,
-  key: string,
-  access: Step["access"],
-  retry: boolean,
-) {
+export async function claim(tx: Session, id: string, key: string) {
   const { rows } = await tx.query<Claim>(
     `insert into steps(creation_id,key,access,status,attempts,locked_until)
-     values($1,$2,$3,'running',1,now()+interval '1 minute')
+     values($1,$2,'paid','running',1,now()+interval '1 minute')
      on conflict(creation_id,key,revision) do update
      set status='running', attempts=steps.attempts+1, error=null, locked_until=excluded.locked_until
-     where steps.status='queued' or (steps.status='failed' and $4)
+     where steps.status='queued' or (steps.status='failed' and steps.failures<3)
        or (steps.status='running' and (steps.locked_until is null or steps.locked_until<=now()))
      returning id,attempts`,
-    [id, key, access, retry],
+    [id, key],
   );
   if (rows.length) return { state: "running" as const, claim: rows[0] };
   const current = await tx.query<{ status: string }>(
@@ -60,18 +54,20 @@ export async function renew(tx: Session, claim: Claim) {
 export async function finish(
   tx: Session,
   claim: Claim,
-  blocks: Block[] | null,
+  blocks: Chapter[] | Plan | null,
 ) {
-  await tx.query(
-    `update steps set status=$3,blocks=$4,error=$5,locked_until=null,
+  return (
+    await tx.query<{ failures: number }>(
+      `update steps set status=$3,failures=failures+case when $3='failed' then 1 else 0 end,blocks=$4,error=$5,locked_until=null,
        finished_at=case when $3='done' then now() end
-     where id=$1 and attempts=$2 and status='running'`,
-    [
-      claim.id,
-      claim.attempts,
-      blocks ? "done" : "failed",
-      JSON.stringify(blocks ?? []),
-      blocks ? null : "generation",
-    ],
-  );
+     where id=$1 and attempts=$2 and status='running' returning failures`,
+      [
+        claim.id,
+        claim.attempts,
+        blocks ? "done" : "failed",
+        JSON.stringify(blocks ?? []),
+        blocks ? null : "generation",
+      ],
+    )
+  ).rows[0];
 }

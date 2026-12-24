@@ -22,9 +22,5 @@ export async function shared(shareId: string) {
   const row = await transaction((tx) => publicCard(tx, uuid(shareId)));
   const p = row && getProduct(row.product_id);
   if (!p) return;
-  return {
-    portrait: { name: p.name, tint: p.tint, character: p.character },
-    title: row.title,
-    body: row.body,
-  };
+  return { slug: p.slug, portrait: row.portrait, line: row.line };
 }

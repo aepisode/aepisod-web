@@ -11,6 +11,13 @@ test("운영 서버에 견본, 모의 판매와 결제가 노출되지 않음", 
 }) => {
   for (const path of [
     "/styles",
+    "/product/why",
+    "/product/talent",
+    "/product/together",
+    "/product/why/shy",
+    "/product/why/start",
+    "/return/why",
+    "/legal/terms",
     "/find",
     "/product/little-mountain",
     "/product/little-mountain/start",
@@ -135,7 +142,7 @@ for (const width of [320, 375, 1280])
       }),
     ).toBe(true);
     await page.screenshot({
-      path: "docs/verification/" + width + "/ready.png",
+      path: ".local/screenshots/" + width + "/ready.png",
     });
   });
 
@@ -259,6 +266,10 @@ test("로컬, 미리보기와 닫힌 화면에는 태그가 없음", async ({
     ...[
       "/product",
       "/product/bedtime",
+      "/product/together/start",
+      "/product/why",
+      "/product/talent",
+      "/return/talent",
       "/product/little-mountain/together",
       "/product/bedtime/start",
       "/result/" + randomUUID(),

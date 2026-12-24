@@ -9,7 +9,10 @@ export class FlowError extends Error {
   }
 }
 export function assertLocal() {
-  if (process.env.NODE_ENV === "production")
+  if (
+    process.env.NODE_ENV === "production" ||
+    process.env.AEPISOD_DB === "remote"
+  )
     throw new FlowError(404, "NOT_FOUND", "이 주소를 찾을 수 없어요.");
 }
 export function uuid(value: unknown): string {

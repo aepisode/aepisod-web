@@ -10,7 +10,7 @@ export async function begin(input: Record<string, never>) {
 // Public recovery never discloses whether there was a matching order.
 export async function find(input: { email: string }) {
   return action(z.strictObject({ email }), input, (data) =>
-    sendLinks(data.email),
+    sendLinks(data.email).catch(() => {}),
   );
 }
 

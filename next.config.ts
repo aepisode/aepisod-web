@@ -5,6 +5,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   logging: false,
   serverExternalPackages: ["@electric-sql/pglite"],
+  outputFileTracingExcludes: { "/*": [".local/**/*"] },
   outputFileTracingIncludes: {
     "/*": ["src/server/supabase-prod-ca-2021.crt"],
   },
@@ -37,6 +38,8 @@ const nextConfig: NextConfig = {
         "/product/:slug/start",
         "/result/:path*",
         "/share/:path*",
+        "/return/:path*",
+        "/legal/:path*",
         "/api/:path*",
         "/find",
       ].map((source) => ({

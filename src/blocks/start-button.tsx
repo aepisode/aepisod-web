@@ -13,7 +13,7 @@ export function StartButton({ begin }: { begin: string }) {
       className="action"
       onClick={() => location.assign(begin)}
     >
-      무료로 시작하기
+      무료로 먼저 보기
     </button>
   );
 }

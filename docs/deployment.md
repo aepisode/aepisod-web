@@ -36,7 +36,7 @@ vercel deploy --prod --scope "$AEPISOD_SCOPE"
 ## 배포 뒤 확인
 
 - `https://aepisod.com/`은 200, 해 그림과 애피소드 준비 안내, noindex가 보여야 한다. `/?utm_source=naver&utm_medium=cpc&utm_campaign=launch&discard=probe`로 들어가도 측정 전에 주소가 깨끗해진다. 새 방문에서 GA4 조회 한 건과 Clarity 방문을 확인한다. 저장 거부 모드에서는 사용자 수나 세션 연결, 다시 보기에 제약이 있다.
-- `/product`, `/product/bedtime`, `/product/little-mountain/together`, `/product/bedtime/start`, `/find`, `/result/example`, `/share/example`, `/styles`는 404다. 로컬·미리보기와 이 경로들에서 측정 요청이 없어야 한다. 실제 아이나 고객 정보는 시험에 쓰지 않는다.
+- `/product`, `/product/why`, `/product/why/shy`, `/product/talent/start`, `/return/together`, `/find`, `/result/example`, `/share/example`, `/styles`는 404다. 로컬·미리보기와 이 경로들에서 측정 요청이 없어야 한다. 실제 아이나 고객 정보는 시험에 쓰지 않는다.
 - 아래 요청은 URL이나 프로세스 인자에 토큰을 넣지 않는다. 리디렉션을 따라가지 않는다. 응답 본문은 없다. 204는 DB에서 읽기 성공, 503은 연결 또는 설정 실패, 404는 토큰 없음·불일치·만료다. 확인 뒤 프로젝트의 임시 변수를 삭제한다. 주기적으로 호출하지 않는다.
 
 ```sh

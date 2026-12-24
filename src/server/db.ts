@@ -1,5 +1,6 @@
 import "server-only";
 import { PGlite } from "@electric-sql/pglite";
+import { launch } from "@/integrations/pricing";
 import { Pool } from "pg";
 import { readFileSync } from "node:fs";
 import { readFile, mkdir } from "node:fs/promises";
@@ -135,8 +136,23 @@ export async function initializeDatabase(db: PGlite) {
       await tx.exec(
         await readFile("supabase/migrations/0002_app_server.sql", "utf8"),
       );
-    await tx.exec(await readFile("supabase/seed.local.sql", "utf8"));
-    await tx.exec("set role app_server");
+    if (
+      !(
+        await tx.query(
+          "select 1 where to_regclass('public.funnel') is not null",
+        )
+      ).rows.length
+    )
+      await tx.exec(
+        await readFile("supabase/migrations/0003_checkout.sql", "utf8"),
+      );
+    await tx.exec(
+      (await readFile("supabase/seed.local.sql", "utf8")).replace(
+        "__PRICE__",
+        String(launch.price),
+      ),
+    );
+    await tx.exec("set role app_server; select purge_expired()");
   });
   return db;
 }
@@ -145,9 +161,20 @@ export async function initializeDatabase(db: PGlite) {
 export function getDb() {
   assertLocal();
   return (connections.aepisodDb ??= (async () => {
-    if (process.env.AEPISOD_E2E === "1")
-      return initializeDatabase(new PGlite());
+    if (process.env.AEPISOD_E2E === "1") {
+      const key = process.env.AEPISOD_E2E_STORE;
+      return initializeDatabase(
+        new PGlite(
+          key && /^[0-9]+$/.test(key) ? ".local/e2e-" + key : undefined,
+        ),
+      );
+    }
     await mkdir(".local/db", { recursive: true });
-    return initializeDatabase(new PGlite(".local/db"));
+    const db = await initializeDatabase(new PGlite(".local/db"));
+    setInterval(
+      () => void db.query("select purge_expired()").catch(() => {}),
+      60000,
+    ).unref();
+    return db;
   })());
 }

@@ -1,9 +1,20 @@
 import "server-only";
 
+import { legalReady } from "./editorial";
+import { paymentReady, guardianReady } from "@/integrations/payment";
+import { emailReady } from "@/integrations/email";
+import { textReady } from "@/integrations/text";
 // 실제 결제·메일 연결과 상품 검수가 끝난 뒤에만 이 한 곳에서 공개한다.
 const productionSalesReady = false;
 export const productsOpen =
-  process.env.NODE_ENV !== "production" || productionSalesReady;
+  (process.env.NODE_ENV !== "production" &&
+    process.env.AEPISOD_DB !== "remote") ||
+  (productionSalesReady &&
+    legalReady &&
+    guardianReady &&
+    paymentReady &&
+    emailReady &&
+    textReady);
 
 export const publicOrigin = "https://aepisod.com";
 

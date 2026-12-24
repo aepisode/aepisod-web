@@ -1,5 +1,6 @@
 "use client";
 
+import { campaign } from "@/products/source";
 import { useEffect } from "react";
 
 const measurementId = "G-RV7MJF3MGZ";
@@ -106,7 +107,16 @@ export function MeasureVisit({ url }: { url: string }) {
     // A fresh document also clears the initial URL in navigation timing, the
     // referrer and server-rendered links. Carry only known codes for one hop.
     if (location.search) {
-      const tags = attribution(new URLSearchParams(location.search));
+      const params = new URLSearchParams(location.search);
+      if (location.pathname.startsWith("/product/")) {
+        try {
+          sessionStorage.setItem(
+            "utm:" + location.pathname,
+            JSON.stringify(campaign(Object.fromEntries(params))),
+          );
+        } catch {}
+      }
+      const tags = attribution(params);
       location.replace(url + "#visit:" + new URLSearchParams(tags));
       return;
     }

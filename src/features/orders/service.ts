@@ -4,10 +4,19 @@ import { assertLocal, FlowError, invalid } from "@/server/errors";
 import { owned, sendLinks } from "@/features/access/service";
 import {
   localPayment,
+  verifyGuardian,
+  windowFor,
   verifyGroble,
   type PaymentEvent,
 } from "@/integrations/payment";
-import { products } from "@/products/registry";
+import { products, getProduct } from "@/products/registry";
+import { validAnswers } from "@/products/story";
+import { campaign } from "@/products/source";
+import type { Answers, Source } from "@/products/types";
+import { consent } from "@/server/editorial";
+import { quote } from "@/integrations/pricing";
+import { discord, message } from "@/integrations/discord";
+
 import * as orders from "./repository";
 
 export function available() {
@@ -15,7 +24,7 @@ export function available() {
     const list = [];
     for (const product of products) {
       const price = await orders.offer(tx, product.id);
-      if (price) list.push({ product, price });
+      if (price) list.push({ product, price: quote(price) });
     }
     return list;
   });
@@ -24,14 +33,15 @@ export function available() {
 export function saleInfo(productId: string) {
   return transaction(async (tx) => {
     if (!(await orders.published(tx, productId))) return;
-    return { price: await orders.offer(tx, productId) };
+    const price = await orders.offer(tx, productId);
+    return { price: price && quote(price) };
   });
 }
 
 export async function requireOffer(tx: Session, productId: string) {
   const price = await orders.offer(tx, productId);
   if (!price) throw new FlowError(409, "CLOSED", "지금은 판매를 쉬고 있어요.");
-  return price;
+  return quote(price);
 }
 
 export async function orderStatus(tx: Session, id: string) {
@@ -44,46 +54,98 @@ export async function resultOrder(
   productId: string,
   outdated: boolean,
 ) {
-  const status = await orderStatus(tx, id);
+  const order = await orders.latest(tx, id);
   const price =
-    process.env.NODE_ENV !== "production" &&
-    !outdated &&
-    (!status || status === "pending")
+    order?.status === "pending" && !outdated
       ? await orders.offer(tx, productId)
       : undefined;
-  return { status, price };
+  return {
+    status: order?.status,
+    price: price && { id: order!.offer_id, price_krw: order!.amount_krw },
+    mail: order?.mail_status,
+    failed: !!order?.refund_due,
+  };
 }
-
-export async function checkout(
-  tx: Session,
-  id: string,
-  hash: string,
-  offerId: string,
-  email: string,
-) {
-  const { c, p } = await owned(tx, id, hash);
-  const price = await requireOffer(tx, p.id);
-  const existing = await orders.latest(tx, id);
+function source(data: Source) {
+  const p = getProduct(data.product);
+  if (!p || !Object.hasOwn(p.landings, data.landing)) throw invalid();
+  const clean = campaign(data.source);
+  if (Object.keys(clean).length !== Object.keys(data.source).length)
+    throw invalid();
+  return p;
+}
+export async function track(data: Source, stage: string) {
+  source(data);
+  await transaction((tx) => orders.count(tx, data, stage));
+}
+export type Prepare = Source & {
+  offerId: string;
+  amount: number;
+  requestKey: string;
+  email: string;
+  version: string;
+  agreements: boolean[];
+  answers: Answers;
+};
+export async function prepare(hash: string, data: Prepare) {
+  const p = source(data);
   if (
-    c.product_version !== p.version ||
-    existing?.status === "refunded" ||
-    c.last_question ||
-    price.id !== offerId ||
-    !(await orders.freeReady(tx, id))
+    !hash ||
+    !validAnswers(p, data.answers) ||
+    data.version !== consent.version ||
+    consent.items.length !== 4 ||
+    data.agreements.length !== 4 ||
+    !data.agreements.every((v) => v === true)
   )
     throw invalid();
-  if (existing) {
-    if (existing.offer_id !== offerId) throw invalid();
-    return existing;
-  }
-  return orders.insertOrder(tx, c, price, email);
+  const free = p.compose(data.answers);
+  return transaction(async (tx) => {
+    const price = await requireOffer(tx, p.id);
+    if (price.id !== data.offerId) throw invalid();
+    const c = await orders.insertCreation(tx, p, data, hash, free);
+    if (!c || c.product_version !== p.version) throw invalid();
+    const order =
+      (await orders.latest(tx, c.id)) ??
+      (await orders.insertOrder(tx, c, price, data.email, p.grobleId));
+    if (
+      order.email !== data.email ||
+      order.amount_krw !== price.price_krw ||
+      order.offer_id !== price.id ||
+      order.status !== "pending"
+    )
+      throw invalid();
+    const url = windowFor(p.slug, order.id, data.amount, price.price_krw);
+    return { id: c.id, url };
+  });
 }
-
+export async function returnToOrder(id: string, hash: string, slug: string) {
+  return transaction(async (tx) => {
+    const { p } = await owned(tx, id, hash);
+    if (p.slug !== slug) throw invalid();
+    return (await orders.latest(tx, id))?.status;
+  });
+}
+export async function markFailure(tx: Session, id: string) {
+  await orders.markFailure(tx, id);
+}
+export async function notify(id: string, hash: string, retry = false) {
+  const claim = await transaction(async (tx) => {
+    await owned(tx, id, hash);
+    return orders.claimMail(tx, id, retry);
+  });
+  if (!claim) return;
+  const sent = await sendLinks(claim.email, id, true).then(
+    () => true,
+    () => false,
+  );
+  await transaction((tx) => orders.recordMail(tx, id, sent));
+}
 export async function applyPayment(tx: Session, event: PaymentEvent) {
   // The event reservation rolls back with any failed validation or write.
   if (!(await orders.recordEvent(tx, event))) return { duplicate: true };
-  const order = await orders.lockOrder(tx, event.orderId);
+  const order = await orders.lockOrder(tx, event);
   if (!order) throw new FlowError(404, "NOT_FOUND", "주문을 찾을 수 없어요.");
+  if (order.groble_product_id !== event.productId) throw invalid();
   if (order.amount_krw !== event.amount)
     throw new FlowError(
       409,
@@ -100,27 +162,88 @@ export async function applyPayment(tx: Session, event: PaymentEvent) {
       "PAYMENT_MISMATCH",
       "결제 정보가 일치하지 않아요.",
     );
-  if (event.type === "paid") await orders.markPaid(tx, event);
-  else await orders.markRefunded(tx, order);
+  if (event.type === "paid") {
+    if (
+      order.expired ||
+      order.status !== "pending" ||
+      !(await orders.freeReady(tx, order.creation_id))
+    )
+      throw invalid();
+    await orders.markPaid(
+      tx,
+      order,
+      event.paymentId,
+      verifyGuardian(),
+      event.at,
+    );
+    return {
+      duplicate: false,
+      work: { id: order.creation_id, hash: order.owner_key_hash },
+    };
+  }
+  if (event.type === "cancel") return { duplicate: false };
+  const total = order.refunded_krw + event.refund;
+  if (
+    event.refund <= 0 ||
+    total > order.amount_krw ||
+    (!event.partial && total !== order.amount_krw)
+  )
+    throw invalid();
+  await orders.refund(tx, order, total);
   return { duplicate: false };
 }
-
 export async function pay(
   id: string,
   hash: string,
   offerId: string,
-  email: string,
+  amount: number,
 ) {
   assertLocal();
-  const recipient = await transaction(async (tx) => {
-    const order = await checkout(tx, id, hash, offerId, email);
-    const { duplicate } = await applyPayment(tx, localPayment(order));
-    if (!duplicate) return order.email;
+  return transaction(async (tx) => {
+    const { c, p } = await owned(tx, id, hash);
+    const existing = await orders.latest(tx, id);
+    if (
+      !existing ||
+      !c.sample ||
+      p.version !== c.product_version ||
+      existing.offer_id !== offerId ||
+      existing.amount_krw !== amount
+    )
+      throw invalid();
+    await requireOffer(tx, p.id);
+    return applyPayment(tx, localPayment(existing));
   });
-  if (recipient) await sendLinks(recipient, id);
 }
 
-export async function receiveGroble(request: Request) {
-  const event = await verifyGroble(request);
-  return transaction((tx) => applyPayment(tx, event));
+type Schedule = (job: () => Promise<void>) => void;
+export async function receiveGroble(
+  request: Request,
+  schedule: Schedule,
+  start: (id: string, hash: string) => Promise<void>,
+) {
+  try {
+    const event = await verifyGroble(request);
+    const { duplicate, work } = await transaction((tx) =>
+      applyPayment(tx, event),
+    );
+    if (!duplicate) {
+      // Both tasks start after commit. Notification failure cannot roll back a purchase.
+      schedule(async () => {
+        try {
+          const receipt = await transaction((tx) =>
+            orders.receipt(tx, event.paymentId),
+          );
+          await discord(message(event, receipt));
+        } catch {
+          console.error("결제 알림 집계에 실패했습니다.");
+        }
+      });
+      if (work) schedule(() => start(work.id, work.hash).catch(() => {}));
+    }
+    return new Response(null, { status: 204 });
+  } catch (e) {
+    return new Response(null, {
+      status: e instanceof FlowError ? e.status : 500,
+    });
+  }
 }
