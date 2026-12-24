@@ -154,12 +154,13 @@ export async function manualOrder(
   id: string,
   email: string,
   season: { id: string; name: string; closes: string | null },
+  source: Record<string, string>,
 ) {
   const price = await manualSale(tx, product);
   if (!price) throw invalid();
   return orders.insertOrder(
     tx,
-    { id, product_id: product, landing: season.id, source: {} },
+    { id, product_id: product, landing: season.id, source },
     price,
     email,
     price.groble_product_id,
@@ -192,8 +193,9 @@ export function countManual(
   product: string,
   stage: string,
   landing: string,
+  source: Record<string, string>,
 ) {
-  return orders.count(tx, { product, landing, source: {} }, stage);
+  return orders.count(tx, { product, landing, source }, stage);
 }
 export async function applyPayment(tx: Session, event: PaymentEvent) {
   // The event reservation rolls back with any failed validation or write.
@@ -230,13 +232,24 @@ export async function applyPayment(tx: Session, event: PaymentEvent) {
       throw invalid();
     if (order.manual_limit !== null) {
       if (
+        (!order.sample && !order.checkout_at) ||
+        (process.env.NODE_ENV === "production" && order.sample)
+      )
+        throw invalid();
+      if (
         (await orders.manualCount(tx, order.product_id, true)) >=
         order.manual_limit
       )
         throw new FlowError(409, "FULL", "이번 동화 접수가 끝났어요.");
       await orders.markPaid(tx, order, event.paymentId, null, event.at);
       await orders.retainFiles(tx, order.creation_id);
-      await countManual(tx, order.product_id, "paid", order.landing);
+      await countManual(
+        tx,
+        order.product_id,
+        "paid",
+        order.landing,
+        order.source,
+      );
       return { duplicate: false };
     }
     await orders.markPaid(
@@ -293,6 +306,8 @@ export async function receiveGroble(
 ) {
   try {
     const event = await verifyGroble(request);
+    if (process.env.NODE_ENV === "production" && event.productId !== "pcum39")
+      throw invalid();
     const { duplicate, work } = await transaction((tx) =>
       applyPayment(tx, event),
     );
@@ -316,4 +331,10 @@ export async function receiveGroble(
       status: e instanceof FlowError ? e.status : 500,
     });
   }
+}
+
+export async function reserveOrder(tx: Session, id: string, product: string) {
+  const price = await manualSale(tx, product);
+  if (!price || !(await orders.reserve(tx, id, product, price.manual_limit)))
+    throw new FlowError(409, "FULL", "이번 동화 접수가 끝났어요.");
 }

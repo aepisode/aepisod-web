@@ -88,11 +88,11 @@ test("상품 주소와 질문 중복 검사", () => {
   );
   assert.equal(legalReady, false);
 });
-test("아홉 테이블, 중복 없는 시드, 브라우저 권한 차단", async () => {
+test("열 테이블, 중복 없는 시드, 브라우저 권한 차단", async () => {
   await initializeDatabase(db);
   assert.equal(
     (await sql("select 1 from pg_tables where schemaname='public'")).length,
-    9,
+    10,
   );
   assert.equal((await sql("select 1 from offers")).length, products.length);
   await db.exec("reset role; set role anon");
@@ -105,6 +105,7 @@ test("아홉 테이블, 중복 없는 시드, 브라우저 권한 차단", async
       "product_report",
       "access_keys",
       "funnel",
+      "storybook_photos",
     ])
       await assert.rejects(sql("select * from " + table), /permission denied/);
     await assert.rejects(
@@ -112,6 +113,11 @@ test("아홉 테이블, 중복 없는 시드, 브라우저 권한 차단", async
       /permission denied/,
     );
     await assert.rejects(sql("select purge_expired()"), /permission denied/);
+    await assert.rejects(sql("select clean_storybook()"), /permission denied/);
+    await assert.rejects(
+      sql("insert into storybook_photos default values"),
+      /permission denied/,
+    );
   } finally {
     await db.exec("reset role; set role app_server");
   }

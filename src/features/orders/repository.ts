@@ -137,11 +137,14 @@ export async function lockOrder(tx: Session, e: PaymentEvent) {
         expired: boolean;
         landing: string;
         sale_ends_at: Date | null;
+        source: Record<string, string>;
+        sample: boolean;
+        checkout_at: Date | null;
         manual_limit: number | null;
         product_id: string;
       }
     >(
-      `select o.*,f.manual_limit,c.owner_key_hash,c.delete_after<=now() or c.purged_at is not null as expired
+      `select o.*,f.manual_limit,c.sample,c.owner_key_hash,c.delete_after<=now() or c.purged_at is not null as expired
  from creations c join orders o on o.creation_id=c.id join offers f on f.id=o.offer_id where ${byRef ? "o.id=$1" : "o.groble_payment_id=$1"} for update of c,o`,
       [byRef ? e.orderId : e.paymentId],
     )
@@ -183,8 +186,10 @@ export async function materialsReady(tx: Session, id: string) {
   const { rows } = await tx.query(
     `select 1 from creations c join files f on f.creation_id=c.id
     where c.id=$1 and c.consented_at is not null and f.consent_version=c.consent_version and f.delete_after>now()
-    and c.verified_at is not null and c.verification='mock-sms' and c.consent_sms->-1->>'result'='sent'
-    and c.answers->>'season'=c.landing and c.answers @> '{"familyPermission":true,"guardian":true,"collection":true,"overseas":true}'
+    and c.consent_sms->-1->>'result' in ('pending','sent')
+    and (c.answers->>'recipient' is null or c.answers @> '{"overseas":true}')
+    and c.answers @> '{"terms":true}' and (c.sample or exists(select 1 from storybook_photos where path=f.path))
+    and c.answers->>'season'=c.landing and c.answers @> '{"familyPermission":true,"guardian":true,"collection":true}'
     and c.answers ?& array['story','name','age','family','memory','email','phone']
     group by c.id having count(*) between 1 and 5 and count(*)=(c.answers->>'photoCount')::int`,
     [id],
@@ -273,4 +278,23 @@ export async function receipt(tx: Session, merchant: string) {
   );
   const { name, source, count, amount } = rows[0];
   return { name, source, today: { count, amount } };
+}
+
+export async function reserve(
+  tx: Session,
+  id: string,
+  product: string,
+  limit: number,
+) {
+  await tx.query("select pg_advisory_xact_lock(hashtext($1))", [product]);
+  return (
+    (
+      await tx.query(
+        `update orders set checkout_at=coalesce(checkout_at,now()) where creation_id=$1 and status='pending' and product_id=$2
+ and (select count(*) from orders o join creations c on c.id=o.creation_id where o.product_id=$2 and o.creation_id<>$1
+ and (o.paid_at is not null or (o.checkout_at is not null and c.delete_after>now() and c.purged_at is null)))<$3 returning id`,
+        [id, product, limit],
+      )
+    ).rows.length > 0
+  );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { drawSheets } from "./sheets";
 import "./print.css";
 
@@ -18,9 +18,12 @@ export function PrintTool({ slug }: { slug: string }) {
   const [seeds, setSeeds] = useState<Record<number, number>>({});
   const [error, setError] = useState<number>();
   const [pending, setPending] = useState(false);
+  const printing = useRef(false);
   const sheets = drawSheets(slug, name, seeds);
   async function print(paper: HTMLElement, index: number) {
-    if (pending) return;
+    // React can still show the previous render immediately after print returns.
+    if (printing.current) return;
+    printing.current = true;
     setPending(true);
     setError(undefined);
     try {
@@ -31,6 +34,7 @@ export function PrintTool({ slug }: { slug: string }) {
       setError(index);
     } finally {
       paper.removeAttribute("data-print");
+      printing.current = false;
       setPending(false);
     }
   }

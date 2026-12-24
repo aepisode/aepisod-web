@@ -87,7 +87,7 @@ export const book = {
   id: "storybook",
   grobleId: "pcum39",
   price: 4900,
-  consent: "storybook-2026-12-24-v2",
+  consent: "storybook-2026-12-24-v3",
   family: [
     "엄마",
     "아빠",
@@ -102,6 +102,7 @@ export const book = {
     "아이의 법정대리인으로서 아이 정보와 가족사진을 동화 제작과 전달에 수집·이용하는 데 동의해요",
     "사진 속 가족에게도 허락을 받았어요",
     "그림을 그리려고 사진을 해외 AI 업체에 보내는 데 동의해요",
+    "이용약관과 취소·환불 안내를 읽고 동의해요",
   ],
   trust: [
     "평균 10분~1시간 이내에 영상을 보내 드려요",
@@ -288,13 +289,43 @@ export type Draft = Pick<
   amount: number;
   paid: boolean;
   smsSent: boolean;
+  smsFailed: boolean;
 };
 export type Submission = Details & {
   requestKey: string;
   version: string;
+  source?: Record<string, string>;
+  terms: boolean;
   guardian: boolean;
   collection: boolean;
   familyPermission: boolean;
   overseas: boolean;
+  recipient?: string;
   labels: string[];
+};
+
+// Keep only short campaign codes. Drop duplicate keys, free text and click IDs.
+export function attribution(params: Record<string, unknown>) {
+  const result: Record<string, string> = {};
+  for (const key of [
+    "utm_source",
+    "utm_medium",
+    "utm_campaign",
+    "utm_content",
+  ]) {
+    const value = params[key];
+    if (
+      typeof value === "string" &&
+      /^[A-Za-z][A-Za-z0-9_-]{0,63}$/.test(value)
+    )
+      result[key] = value;
+  }
+  return result;
+}
+export type StoryDisplay = {
+  recipient?: string;
+  automatic: boolean;
+  pixel?: string;
+  rehearsal: boolean;
+  local: boolean;
 };

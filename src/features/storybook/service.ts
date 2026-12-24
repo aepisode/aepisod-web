@@ -11,6 +11,8 @@ import {
 } from "@/server/errors";
 import {
   book,
+  attribution,
+  type StoryDisplay,
   seasons,
   seasonIds,
   ideaError,
@@ -20,36 +22,54 @@ import {
   type Draft,
   type Submission,
 } from "@/products/storybook/product";
-import { notifyConsent } from "@/integrations/consent-sms";
+import { consentText, notifyConsent } from "@/integrations/consent-sms";
 import { normalizePhoto } from "@/integrations/storybook";
 import {
   hasPhoto,
+  sealPhoto,
+  openPhoto,
   readPhoto,
   removePhoto,
   savePhoto,
 } from "@/integrations/photos";
-import { previewDiscord } from "@/integrations/discord";
+import { discord, previewDiscord } from "@/integrations/discord";
 import {
   previewPaymentAlert,
   countManual,
   manualOrder,
   manualPayment,
   manualSale,
+  reserveOrder,
 } from "@/features/orders/service";
 import * as store from "./repository";
 
-// The production launch stays closed until operator details in the privacy
-// notice and zero retention for the chosen image processor are verified.
-export function demoEnabled() {
-  return (
-    process.env.NODE_ENV !== "production" &&
-    process.env.AEPISOD_DB !== "remote" &&
-    process.env.AEPISOD_STORYBOOK_DEMO === "1"
-  );
+import {
+  localStory,
+  remoteStory,
+  storyEnabled,
+  storyHost,
+  rehearsal,
+  liveStory,
+  sellerDetails,
+  recipientNotice,
+} from "@/integrations/storybook-config";
+import { paymentUrl } from "@/integrations/payment";
+import { headers } from "next/headers";
+export async function storyContext() {
+  const host = (await headers()).get("host");
+  if (!storyHost(host)) return;
+  const pixel = process.env.STORYBOOK_META_PIXEL_ID;
+  const display: StoryDisplay = {
+    recipient: recipientNotice(sellerDetails()),
+    automatic: process.env.STORYBOOK_AUTOMATIC === "1",
+    local: localStory(),
+    rehearsal: rehearsal(),
+    pixel: liveStory() && pixel && /^\d{6,22}$/.test(pixel) ? pixel : undefined,
+  };
+  return { display, seller: sellerDetails(), enabled: storyEnabled() };
 }
-function requireDemo() {
-  assertLocal();
-  if (!demoEnabled()) throw missing();
+function requireBook() {
+  if (!storyEnabled()) throw missing();
 }
 function clock() {
   const testTime =
@@ -66,7 +86,7 @@ function isOpen(id: Season, now: number) {
   );
 }
 export function seasonRoute(requested?: string) {
-  if (!demoEnabled()) return;
+  if (!storyEnabled()) return;
   const now = clock();
   if (requested === undefined) return seasonIds.find((id) => isOpen(id, now));
   const id = seasonIds.find((id) => id === requested);
@@ -77,7 +97,7 @@ export function seasonRoute(requested?: string) {
     return seasonIds.find((id) => isOpen(id, now));
 }
 function requireOpen(id: Season) {
-  requireDemo();
+  requireBook();
   if (!isOpen(id, clock())) throw closed();
 }
 export const submission = z
@@ -109,10 +129,13 @@ export const submission = z
     phone: z.string().max(15).refine(validPhone).transform(phoneDigits),
     requestKey: z.uuid(),
     version: z.literal(book.consent),
+    source: z.record(z.string(), z.string()).optional(),
+    terms: z.literal(true),
     guardian: z.literal(true),
     collection: z.literal(true),
     familyPermission: z.literal(true),
-    overseas: z.literal(true),
+    overseas: z.boolean(),
+    recipient: z.string().max(16000).optional(),
     labels: z.array(z.string().trim().min(1).max(80)).min(1).max(5),
   })
   .refine((data) => (data.story === 3 ? !ideaError(data.idea) : !data.idea));
@@ -121,7 +144,7 @@ export const photoList = z
     z
       .file()
       .min(1)
-      .max(1_000_000)
+      .max(700_000)
       .mime(["image/jpeg", "image/webp", "image/png"]),
   )
   .min(1)
@@ -135,8 +158,15 @@ async function available(tx: Session, season: Season) {
     price?.price_krw === book.price && price.groble_product_id === book.grobleId
   );
 }
-const count = (tx: Session, season: Season, stage: string) =>
-  countManual(tx, book.id, stage, season);
+const count = (
+  tx: Session,
+  season: Season,
+  stage: string,
+  source: Record<string, string>,
+) =>
+  rehearsal()
+    ? Promise.resolve()
+    : countManual(tx, book.id, stage, season, source);
 
 function state(
   row: NonNullable<Awaited<ReturnType<typeof store.current>>>,
@@ -148,8 +178,9 @@ function state(
     season: answers.season,
     memory: answers.memory,
     email: answers.email,
-    phone: answers.phone,
+    phone: localStory() ? answers.phone : "",
     smsSent: row.smsSent,
+    smsFailed: row.smsFailed,
     name: answers.name,
     story: answers.story,
     photos: photos === answers.photoCount ? photos : 0,
@@ -172,31 +203,39 @@ export async function storyHome(hash: string, season: Season) {
     };
   });
 }
-export async function record(season: Season, stage: "start" | "selected") {
-  requireDemo();
+export async function record(
+  season: Season,
+  stage: "start" | "selected",
+  source: Record<string, string> = {},
+) {
+  requireBook();
   await transaction(async (tx) => {
     if (!(await available(tx, season))) throw closed();
-    await count(tx, season, stage);
+    await count(tx, season, stage, attribution(source));
   });
 }
 export async function upload(hash: string, input: Submission, files: File[]) {
-  requireDemo();
+  requireBook();
   const parsed = submission.safeParse(input);
   if (
     !hash ||
     !parsed.success ||
+    parsed.data.overseas !== !!parsed.data.recipient ||
+    parsed.data.recipient !== recipientNotice(sellerDetails()) ||
     !photoList.safeParse(files).success ||
     files.length !== input.labels.length
   )
     throw invalid();
-  const { requestKey, labels, ...details } = parsed.data;
+  const { requestKey, labels, source: raw, ...details } = parsed.data;
+  const source = attribution(raw ?? {});
   const { season } = details;
   requireOpen(season);
   const photos: Buffer[] = [];
   for (const file of files) photos.push(await normalizePhoto(file));
   const paths: string[] = [];
   try {
-    return await transaction(async (tx) => {
+    let created = false;
+    const result = await transaction(async (tx) => {
       if (!(await available(tx, season))) throw closed();
       const previous = await store.current(
         tx,
@@ -206,26 +245,51 @@ export async function upload(hash: string, input: Submission, files: File[]) {
         requestKey,
       );
       if (previous) return state(previous);
-      const row = await store.create(tx, hash, requestKey, {
-        ...details,
-        photoCount: photos.length,
-      });
+      const row = await store.create(
+        tx,
+        hash,
+        requestKey,
+        source,
+        !liveStory(),
+        {
+          ...details,
+          photoCount: photos.length,
+        },
+      );
       if (!row) throw invalid();
       for (const [i, photo] of photos.entries()) {
         const path = randomUUID();
-        paths.push(path);
-        await savePhoto(path, photo);
         await store.attach(tx, row.id, path, labels[i]);
+        if (localStory()) {
+          paths.push(path);
+          await savePhoto(path, photo);
+        } else
+          await store.saveCiphertext(tx, path, sealPhoto(row.id, path, photo));
       }
-      await manualOrder(tx, book.id, row.id, details.email, {
-        id: season,
-        ...seasons[season],
-      });
+      await manualOrder(
+        tx,
+        book.id,
+        row.id,
+        details.email,
+        {
+          id: season,
+          ...seasons[season],
+        },
+        source,
+      );
       const saved = await owned(tx, row.id, hash, season);
       if (saved.photos !== files.length) throw invalid();
-      await count(tx, season, "uploaded");
+      created = true;
+      await count(tx, season, "uploaded", source);
       return sendNotice(tx, saved);
     });
+    if (created && liveStory() && !result.smsSent)
+      await discord(
+        "보호자 동의 안내 문자를 보내 주세요. " +
+          seasons[season].title +
+          " · https://aepisod.com/admin/storybook",
+      );
+    return result;
   } catch (error) {
     await Promise.allSettled(paths.map(removePhoto));
     throw error;
@@ -247,10 +311,20 @@ async function sendNotice(tx: Session, row: Awaited<ReturnType<typeof owned>>) {
     row.answers.phone,
     seasons[row.answers.season].name,
   );
-  await store.logSms(tx, row.id, notice.result);
-  return state({ ...row, smsSent: notice.result === "sent" });
+  await store.logSms(
+    tx,
+    row.id,
+    notice.result,
+    notice.result === "pending" ? "manual-sms" : "mock-sms",
+  );
+  return state({
+    ...row,
+    smsSent: notice.result === "sent",
+    smsFailed: notice.result === "failed",
+  });
 }
 export async function retrySms(hash: string, id: string, season: Season) {
+  assertLocal();
   requireOpen(season);
   return transaction(async (tx) => {
     const row = await owned(tx, id, hash, season);
@@ -263,33 +337,35 @@ export async function sawPreview(hash: string, id: string, season: Season) {
   requireOpen(season);
   await transaction(async (tx) => {
     const row = await owned(tx, id, hash, season);
-    if (!row.smsSent || row.viewed || row.status !== "pending" || !row.photos)
+    if (row.smsFailed || row.viewed || row.status !== "pending" || !row.photos)
       return;
     await store.viewed(tx, id);
-    await count(tx, season, "preview");
+    await count(tx, season, "preview", row.source);
   });
 }
 export async function erase(hash: string, id: string, season: Season) {
-  requireDemo();
+  requireBook();
   await transaction(async (tx) => {
     const row = await owned(tx, id, hash, season);
     if (row.status === "paid") throw invalid();
-    for (const photo of await store.photos(tx, id))
-      await removePhoto(photo.path);
+    if (localStory())
+      for (const photo of await store.photos(tx, id))
+        await removePhoto(photo.path);
     await store.purge(tx, id);
-    await count(tx, season, "deleted");
+    await count(tx, season, "deleted", row.source);
   });
 }
 async function intact(tx: Session, id: string, expected: number) {
   const photos = await store.photos(tx, id);
   if (!expected || photos.length !== expected) return false;
+  if (!localStory()) return (await store.stored(tx, id)) === expected;
   for (const photo of photos) if (!(await hasPhoto(photo.path))) return false;
   return true;
 }
 async function payable(tx: Session, hash: string, id: string, season: Season) {
   const row = await owned(tx, id, hash, season);
   if (row.status === "paid") return row;
-  if (!row.smsSent || row.amount_krw !== book.price) throw invalid();
+  if (row.smsFailed || row.amount_krw !== book.price) throw invalid();
   if (!(await available(tx, season))) throw closed();
   if (!(await intact(tx, id, row.answers.photoCount)))
     throw new FlowError(
@@ -301,10 +377,15 @@ async function payable(tx: Session, hash: string, id: string, season: Season) {
 }
 export async function startCheckout(hash: string, id: string, season: Season) {
   requireOpen(season);
-  await transaction(async (tx) => {
+  return transaction(async (tx) => {
     const row = await payable(tx, hash, id, season);
     if (row.status !== "pending") throw invalid();
-    await count(tx, season, "checkout");
+    if (!rehearsal()) await reserveOrder(tx, id, book.id);
+    requireOpen(season);
+    await count(tx, season, "checkout", row.source);
+    if (localStory()) return null;
+    const url = paymentUrl(process.env.GROBLE_STORYBOOK_URL!, row.order_id);
+    return rehearsal() ? "preview" : url;
   });
 }
 export async function checkout(
@@ -314,6 +395,7 @@ export async function checkout(
   season: Season,
 ) {
   requireOpen(season);
+  assertLocal();
   if (amount !== book.price) throw invalid();
   const { draft, event } = await transaction(async (tx) => {
     const row = await payable(tx, hash, id, season);
@@ -329,7 +411,9 @@ export async function checkout(
 }
 
 function secret() {
-  requireDemo();
+  requireBook();
+  if (!localStory() && (!remoteStory() || process.env.STORYBOOK_PREVIEW_UNTIL))
+    throw missing();
   const key = process.env.STORYBOOK_ADMIN_TOKEN;
   if (!key || key.length < 32) throw missing();
   return key;
@@ -357,20 +441,30 @@ function admin(session: string) {
     throw missing();
 }
 export async function adminQueue(session: string) {
-  if (!demoEnabled() || !process.env.STORYBOOK_ADMIN_TOKEN) return;
+  if (!storyEnabled() || rehearsal() || !process.env.STORYBOOK_ADMIN_TOKEN)
+    return;
   try {
     admin(session);
   } catch {
     return { authenticated: false as const };
   }
   return transaction(async (tx) => {
-    const rows = await store.queue(tx);
+    const rows = await store.queue(tx, localStory());
     const orders = [];
     for (const row of rows) {
-      const photos = await store.photos(tx, row.id);
-      orders.push({ ...row, photos });
+      const photos = row.answers ? await store.photos(tx, row.id) : [];
+      orders.push({
+        ...row,
+        photos,
+        message: consentText(seasons[row.season].name),
+      });
     }
-    return { authenticated: true as const, orders, alert: previewDiscord() };
+    return {
+      authenticated: true as const,
+      orders,
+      totals: await store.totals(tx),
+      alert: localStory() ? previewDiscord() : undefined,
+    };
   });
 }
 export async function recordDelivery(session: string, id: string) {
@@ -414,6 +508,130 @@ export async function downloadPhoto(session: string, ticket: string) {
     throw missing();
   return transaction(async (tx) => {
     await permitted(tx, id, path);
-    return readPhoto(path);
+    if (localStory()) return readPhoto(path);
+    const data = await store.ciphertext(tx, path);
+    if (!data) throw missing();
+    return openPhoto(id, path, data);
   });
+}
+
+export async function sentNotice(session: string, id: string) {
+  admin(session);
+  await transaction(async (tx) => {
+    if (!(await store.pendingNotice(tx, uuid(id), localStory())))
+      throw invalid();
+    await store.logSms(tx, id, "sent", "manual-sms");
+  });
+}
+export async function returned(hash: string, id: string) {
+  if (!hash || !id || !storyEnabled()) return;
+  return transaction(async (tx) => {
+    const season = await store.orderSeason(tx, uuid(id), hash);
+    if (!season) return;
+    const row = await store.current(tx, hash, season, id);
+    if (!row || row.status === "refunded") return;
+    return state(row);
+  });
+}
+
+export async function workerRequest(request: Request, parts: string[]) {
+  const headers = {
+    "Cache-Control": "private, no-store",
+    "Cross-Origin-Resource-Policy": "same-origin",
+    "X-Content-Type-Options": "nosniff",
+  };
+  const response = (status: number) => new Response(null, { status, headers });
+  const token = process.env.STORYBOOK_WORKER_TOKEN;
+  if (
+    !storyHost(request.headers.get("host")) ||
+    rehearsal() ||
+    !token ||
+    token.length < 32 ||
+    token === process.env.STORYBOOK_ADMIN_TOKEN ||
+    !matches(request.headers.get("authorization") ?? "", "Bearer " + token)
+  )
+    return response(401);
+  try {
+    const list = request.method === "GET" && !parts.length;
+    const photo =
+      request.method === "GET" && parts.length === 3 && parts[1] === "photos";
+    const complete =
+      request.method === "POST" &&
+      parts.length === 2 &&
+      parts[1] === "complete";
+    if (!list && !photo && !complete) throw missing();
+    if (
+      complete &&
+      (!request.headers.get("content-type")?.startsWith("application/json") ||
+        !z
+          .strictObject({ delivered: z.literal(true) })
+          .safeParse(await request.json().catch(() => null)).success)
+    )
+      return response(400);
+    const id = list ? undefined : uuid(parts[0]);
+    const path = photo ? uuid(parts[2]) : undefined;
+    return await transaction(async (tx) => {
+      const rows = await store.productionQueue(tx, localStory(), id);
+      const orders = [];
+      for (const row of rows) {
+        if (row.deliveredAt) {
+          if (complete) return response(204);
+          throw missing();
+        }
+        const files = await store.photos(tx, row.creationId);
+        const { season, story, idea, name, age, family, memory, photoCount } =
+          row.answers;
+        if (
+          !files.length ||
+          files.length !== photoCount ||
+          !(await intact(tx, row.creationId, photoCount))
+        ) {
+          if (list) continue;
+          throw missing();
+        }
+        if (path) {
+          if (!files.some((f) => f.path === path)) throw missing();
+          const data = localStory()
+            ? await readPhoto(path)
+            : await store.ciphertext(tx, path);
+          if (!data) throw missing();
+          const bytes = localStory()
+            ? data
+            : openPhoto(row.creationId, path, data);
+          return new Response(new Uint8Array(bytes), {
+            headers: {
+              ...headers,
+              "Content-Type": "image/jpeg",
+              "Content-Disposition": 'attachment; filename="family.jpg"',
+            },
+          });
+        }
+        if (complete) {
+          await store.deliver(tx, row.creationId);
+          return response(204);
+        }
+        orders.push({
+          id: row.id,
+          paidAt: row.paidAt,
+          email: row.email,
+          season,
+          story,
+          idea,
+          name,
+          age,
+          family,
+          memory,
+          externalAiAllowed: false,
+          photos: files.map(({ path, description }) => ({
+            description,
+            url: "/api/storybook/orders/" + row.id + "/photos/" + path,
+          })),
+        });
+      }
+      if (!list) throw missing();
+      return Response.json({ orders }, { headers });
+    });
+  } catch (e) {
+    return response(e instanceof FlowError ? e.status : 500);
+  }
 }

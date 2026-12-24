@@ -29,3 +29,5 @@ export function trustedOrigin(host: string | null, origin: string | null) {
     origin === "http://" + host
   );
 }
+
+export { storyHost, localStory } from "@/integrations/storybook-config";

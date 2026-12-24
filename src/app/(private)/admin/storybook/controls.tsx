@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   loginBook,
+  confirmNotice,
   requestPhoto,
   recordDelivery,
 } from "@/features/storybook/actions";
@@ -10,6 +11,7 @@ import { unwrap } from "@/blocks/action-result";
 
 type Props =
   | { kind: "login" }
+  | { kind: "sent"; id: string; message: string }
   | { kind: "deliver"; id: string }
   | { kind: "photo"; id: string; path: string; label: string };
 export function Controls(props: Props) {
@@ -33,6 +35,7 @@ export function Controls(props: Props) {
             await unwrap(
               loginBook(String(new FormData(e.currentTarget).get("key"))),
             );
+          else if (props.kind === "sent") await unwrap(confirmNotice(props.id));
           else await unwrap(recordDelivery(props.id));
           router.refresh();
         } catch (e) {
@@ -54,6 +57,27 @@ export function Controls(props: Props) {
           />
         </label>
       )}
+      {props.kind === "sent" && (
+        <>
+          <p className="text-label">{props.message}</p>
+          <button
+            type="button"
+            className="minor"
+            onClick={() =>
+              navigator.clipboard.writeText(props.message).then(
+                () => setError("문장을 복사했어요."),
+                () => setError("위 문장을 선택해 복사해 주세요."),
+              )
+            }
+          >
+            보낼 문장 복사
+          </button>
+          <label className="mb-3 flex min-h-11 items-center gap-2">
+            <input type="checkbox" required />
+            보호자에게 문자 발송을 마쳤습니다.
+          </label>
+        </>
+      )}
       {props.kind === "deliver" && (
         <label className="mb-4 flex items-center gap-3">
           <input type="checkbox" required />
@@ -66,9 +90,11 @@ export function Controls(props: Props) {
       >
         {props.kind === "login"
           ? "관리 화면 열기"
-          : props.kind === "deliver"
-            ? "발송 시각 기록"
-            : props.label + " 사진 내려받기"}
+          : props.kind === "sent"
+            ? "보냄"
+            : props.kind === "deliver"
+              ? "발송 시각 기록"
+              : props.label + " 사진 내려받기"}
       </button>
       {error && (
         <p className="error" role="alert">

@@ -2,16 +2,22 @@ import "server-only";
 import { assertLocal, invalid } from "@/server/errors";
 import { validPhone } from "@/products/storybook/product";
 
-// A local notification, never a challenge. Do not log or retain a second
-// copy of the recipient, or pass the phone number to an external provider.
+export function consentText(productName: string) {
+  return (
+    "[애피소드] " +
+    productName +
+    " 신청을 위해 보호자께서 아이 정보와 가족사진 수집·이용에 동의하셨음을 확인했습니다. 답장은 필요하지 않습니다."
+  );
+}
+// A provider can replace the manual dispatch here. Never infer delivery from payment.
 export function notifyConsent(phone: string, productName: string) {
-  assertLocal();
   if (!validPhone(phone)) throw invalid();
+  const body = consentText(productName);
+  if (process.env.NODE_ENV === "production" || !process.env.AEPISOD_MOCK_SMS)
+    return { body, result: "pending" as const };
+  assertLocal();
   return {
-    body:
-      "[애피소드] " +
-      productName +
-      " 신청에 필요한 아이 정보 및 가족사진 이용과 해외 AI 전송에 동의하신 것을 확인했습니다.",
+    body,
     result:
       process.env.AEPISOD_MOCK_SMS === "fail"
         ? ("failed" as const)

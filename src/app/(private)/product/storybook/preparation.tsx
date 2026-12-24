@@ -12,6 +12,8 @@ import { won } from "@/blocks/common";
 import { book, seasons, type Draft } from "@/products/storybook/product";
 
 import Link from "next/link";
+import { Purchase } from "./pixel";
+import type { StoryDisplay } from "@/products/storybook/product";
 import Image from "next/image";
 import { Thumbnail } from "./photos";
 import { Screen, Bar, Footer, chip } from "./frame";
@@ -61,9 +63,16 @@ function List({ items, done }: { items: readonly string[]; done: number }) {
     </ul>
   );
 }
-function Received({ draft }: { draft: Draft }) {
+export function Received({
+  draft,
+  display,
+}: {
+  draft: Draft;
+  display: StoryDisplay;
+}) {
   return (
     <section className="arrival">
+      <Purchase id={draft.id} pixel={display.pixel} />
       <Image
         unoptimized
         width={480}
@@ -75,25 +84,31 @@ function Received({ draft }: { draft: Draft }) {
       <div className="px-5 pt-4 pb-6">
         <h1 className="title" tabIndex={-1}>
           <span className="sr-only">접수 완료. </span>
-          {draft.name} 동화를
+          {draft.name} 동화
           <br />
-          만들기 시작할게요
+          신청을 받았어요
         </h1>
         <p className="mt-2 text-ink-sub">
           <strong className="font-semibold text-ink">{draft.email}</strong>
           <br />
           결제한 뒤 24시간 안에 이메일로 보내 드려요.
-          <br />
-          평균 10분~1시간 걸려요.
+          {display.automatic && (
+            <>
+              <br />
+              평균 10분~1시간 걸려요.
+            </>
+          )}
         </p>
         <List
           items={[
             "결제를 확인했어요",
-            "보호자 동의를 확인했어요",
+            draft.smsSent
+              ? "보호자 동의를 확인했어요"
+              : "보호자에게 동의 안내 문자를 보내요",
             "가족 그림을 그려요",
             "이메일로 보내 드려요",
           ]}
-          done={2}
+          done={draft.smsSent ? 2 : 1}
         />
         <p className="mt-3 text-caption text-ink-sub">
           원본 사진은 동화를 보내 드린 뒤 7일 안에 지워요.
@@ -178,6 +193,7 @@ function Groble({
   );
 }
 function Payment({
+  automatic,
   amount,
   error,
   busy,
@@ -186,6 +202,7 @@ function Payment({
   dismiss,
 }: {
   amount: number;
+  automatic: boolean;
   error: string;
   busy: boolean;
   go: () => void;
@@ -217,12 +234,18 @@ function Payment({
         그릴 차례예요
       </h2>
       <ul className="my-4 space-y-2">
-        {book.trust.map((line) => (
-          <li className="flex items-start gap-2 text-body" key={line}>
-            <span aria-hidden="true">✓</span>
-            <span className="text-balance">{line}</span>
-          </li>
-        ))}
+        {book.trust
+          .map((text, i) =>
+            i === 0 && !automatic
+              ? "결제한 뒤 24시간 안에 이메일로 보내 드려요"
+              : text,
+          )
+          .map((line) => (
+            <li className="flex items-start gap-2 text-body" key={line}>
+              <span aria-hidden="true">✓</span>
+              <span className="text-balance">{line}</span>
+            </li>
+          ))}
       </ul>
       {error && (
         <p role="alert" className="error">
@@ -233,6 +256,9 @@ function Payment({
         <span>결제 금액</span>
         <strong className="text-title">{won(amount)}</strong>
       </div>
+      <p className="mb-3 text-caption text-ink-sub">
+        결제와 판매자 정보는 그로블 결제 화면에서 확인할 수 있어요
+      </p>
       <button disabled={busy} className="action" onClick={go}>
         동화 만들기 시작
       </button>
@@ -325,6 +351,7 @@ function Materials({
 }
 
 export function Preparation({
+  display,
   draft,
   file,
   closed,
@@ -332,20 +359,21 @@ export function Preparation({
 }: {
   draft: Draft;
   file?: File;
+  display: StoryDisplay;
   closed: boolean;
   onChange: (draft?: Draft) => void;
 }) {
   const [done, setDone] = useState(0);
   const [stage, setStage] = useState<
-    "prep" | "sheet" | "review" | "groble" | "expired"
+    "prep" | "sheet" | "review" | "groble" | "expired" | "preview"
   >("prep");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const { id, season, smsSent, photos, expires, paid } = draft;
+  const { id, season, smsFailed, photos, expires, paid } = draft;
   const application = { id, season };
   // One committed submission supplies the checks. Only the presentation is staggered.
   useEffect(() => {
-    if (stage !== "prep" || closed || !smsSent || paid || !photos) return;
+    if (stage !== "prep" || closed || smsFailed || paid || !photos) return;
     const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (done === 3) void viewBook({ id, season }).catch(() => {});
     const timer = setTimeout(
@@ -353,7 +381,7 @@ export function Preparation({
       reduced ? 0 : done === 3 ? 1500 : 900,
     );
     return () => clearTimeout(timer);
-  }, [stage, closed, smsSent, paid, photos, done, id, season]);
+  }, [stage, closed, smsFailed, paid, photos, done, id, season]);
   useEffect(() => {
     if (paid) return;
     const timer = setTimeout(
@@ -372,8 +400,10 @@ export function Preparation({
     try {
       if (kind === "retry") onChange(await unwrap(retryNotice(application)));
       if (kind === "go") {
-        await unwrap(openPayment(application));
-        setStage("groble");
+        const url = await unwrap(openPayment(application));
+        if (url === "preview") setStage("preview");
+        else if (url) location.assign(url);
+        else if (display.local) setStage("groble");
       }
       if (kind === "pay")
         onChange(await unwrap(payBook(application, draft.amount)));
@@ -388,7 +418,7 @@ export function Preparation({
     }
   }
   const erase = () => void act("delete");
-  if (paid) return <Received draft={draft} />;
+  if (paid) return <Received draft={draft} display={display} />;
   if (stage === "expired")
     return (
       <div className="page">
@@ -398,7 +428,7 @@ export function Preparation({
         </button>
       </div>
     );
-  if (closed || !smsSent || !photos)
+  if (closed || smsFailed || !photos)
     return (
       <section className="page">
         <h1 className="title">
@@ -438,6 +468,17 @@ export function Preparation({
         </button>
       </section>
     );
+  if (stage === "preview")
+    return (
+      <section className="page">
+        <h1 className="title">그로블 결제창 이동 준비가 끝났어요</h1>
+        <p className="mt-4">미리보기에서는 결제창으로 이동하지 않아요.</p>
+        <button disabled={busy} className="minor" onClick={erase}>
+          지금 지우기
+        </button>
+        {error && <p role="alert">{error}</p>}
+      </section>
+    );
   if (stage === "groble")
     return (
       <Groble
@@ -457,6 +498,7 @@ export function Preparation({
       <Materials draft={draft} done={done} file={file} />
       {stage === "sheet" ? (
         <Payment
+          automatic={display.automatic}
           amount={draft.amount}
           busy={busy}
           error={error}

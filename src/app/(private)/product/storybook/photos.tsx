@@ -25,7 +25,7 @@ async function resize(file: File) {
       const blob = await new Promise<Blob | null>((resolve) =>
         canvas.toBlob(resolve, "image/jpeg", 0.88),
       );
-      if (blob && blob.size <= 1_000_000)
+      if (blob && blob.size <= 700_000)
         return new File([blob], "family.jpg", { type: "image/jpeg" });
     }
     throw Error();
@@ -53,16 +53,24 @@ export function Thumbnail({ file }: { file: File }) {
   );
 }
 export function Photos({
+  source,
+  consent,
+  recipient,
   details,
   onSaved,
   back,
 }: {
   details: Details;
+  source: Record<string, string>;
+  consent: React.ReactNode;
+  recipient?: string;
   onSaved: (draft: Draft, file: File) => void;
   back: () => void;
 }) {
   const [photos, setPhotos] = useState<Photo[]>([]);
-  const [agreed, setAgreed] = useState([false, false, false]);
+  const [agreed, setAgreed] = useState(() =>
+    book.agreements.map(() => false as boolean),
+  );
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -99,11 +107,14 @@ export function Photos({
             {
               ...details,
               requestKey,
+              source,
+              terms: agreed[3],
               version: book.consent,
               guardian: agreed[0],
               collection: agreed[0],
               familyPermission: agreed[1],
               overseas: agreed[2],
+              recipient,
               labels: photos.map((p) => p.label),
             },
             photos.map((p) => p.file),
@@ -204,29 +215,42 @@ export function Photos({
             중간에 그만두면 1시간 안에 지워요.
           </p>
         </div>
+        {!recipient && consent}
         <label className="mt-3 flex min-h-12 cursor-pointer items-center gap-3 border-b border-line font-semibold">
           <input
             type="checkbox"
-            checked={agreed.every(Boolean)}
-            onChange={(e) => setAgreed(agreed.map(() => e.target.checked))}
+            checked={agreed.every((v, i) => i === 2 || v)}
+            onChange={(e) =>
+              setAgreed(agreed.map((v, i) => (i === 2 ? v : e.target.checked)))
+            }
           />
-          모두 동의해요
+          {recipient ? "해외 이전 외 세 항목에 동의해요" : "모두 동의해요"}
         </label>
-        {book.agreements.map((label, i) => (
-          <label
-            key={label}
-            className="flex min-h-12 cursor-pointer items-start gap-3 py-2.5 text-label"
-          >
-            <input
-              className="mt-0.5"
-              type="checkbox"
-              checked={agreed[i]}
-              onChange={() =>
-                setAgreed(agreed.map((v, j) => (i === j ? !v : v)))
-              }
-            />
-            <span>(필수) {label}</span>
-          </label>
+        {[0, 1, 3, ...(recipient ? [2] : [])].map((i) => (
+          <div key={i}>
+            {i === 2 && (
+              <section className="mt-4 rounded-control bg-surface p-4 text-label text-ink-sub">
+                <h2 className="mb-1 text-body font-semibold text-ink">
+                  가족사진 해외 이전 동의
+                </h2>
+                {consent ? null : (
+                  <p>모의 신청에서는 가족사진을 외부로 보내지 않아요.</p>
+                )}
+                {consent}
+              </section>
+            )}
+            <label className="flex min-h-12 cursor-pointer items-start gap-3 py-2.5 text-label">
+              <input
+                className="mt-0.5"
+                type="checkbox"
+                checked={agreed[i]}
+                onChange={() =>
+                  setAgreed(agreed.map((v, j) => (i === j ? !v : v)))
+                }
+              />
+              <span>(필수) {book.agreements[i]}</span>
+            </label>
+          </div>
         ))}
       </div>
       <Footer error={error}>
@@ -236,7 +260,7 @@ export function Photos({
             busy ||
             !photos.length ||
             photos.some((p) => !p.label.trim()) ||
-            !agreed.every(Boolean)
+            !agreed.every((v, i) => v || (i === 2 && !recipient))
           }
           onClick={submit}
         >

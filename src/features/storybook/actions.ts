@@ -1,7 +1,7 @@
 "use server";
 import { cookies } from "next/headers";
 import { z } from "zod";
-import { action, creation } from "@/server/action";
+import { storyAction as action, creation } from "@/server/action";
 import { beginSession, requireOwner } from "@/features/access/service";
 import {
   seasonIds,
@@ -13,12 +13,20 @@ import * as service from "./service";
 const season = z.enum(seasonIds);
 const application = creation.extend({ season });
 type Application = z.infer<typeof application>;
-export async function trackBook(id: Season, stage: "start" | "selected") {
+export async function trackBook(
+  id: Season,
+  stage: "start" | "selected",
+  source: Record<string, string> = {},
+) {
   return action(
-    z.strictObject({ season, stage: z.enum(["start", "selected"]) }),
-    { season: id, stage },
+    z.strictObject({
+      season,
+      source: z.record(z.string(), z.string()),
+      stage: z.enum(["start", "selected"]),
+    }),
+    { season: id, stage, source },
     async (input) => {
-      await service.record(input.season, input.stage);
+      await service.record(input.season, input.stage, input.source);
       if (input.stage === "start") await beginSession();
     },
   );
@@ -47,8 +55,22 @@ export async function retryNotice(data: Application) {
   );
 }
 export async function openPayment(data: Application) {
-  return action(application, data, async ({ id, season }) =>
-    service.startCheckout(await requireOwner(), id, season),
+  return action(application, data, async ({ id, season }) => {
+    const dest = await service.startCheckout(await requireOwner(), id, season);
+    if (dest && dest !== "preview")
+      (await cookies()).set("ae-book-return", id, {
+        httpOnly: true,
+        secure: true,
+        sameSite: "lax",
+        path: "/return/storybook",
+        maxAge: 86400,
+      });
+    return dest;
+  });
+}
+export async function confirmNotice(id: string) {
+  return action(creation, { id }, async (input) =>
+    service.sentNotice(await session(), input.id),
   );
 }
 export async function payBook(data: Application, amount: number) {
@@ -73,6 +95,7 @@ export async function loginBook(value: string) {
     (await cookies()).set(adminKey, service.login(token), {
       httpOnly: true,
       sameSite: "strict",
+      secure: process.env.NODE_ENV === "production",
       maxAge: 1800,
       path: "/admin/storybook",
     });

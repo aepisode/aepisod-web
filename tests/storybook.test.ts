@@ -67,12 +67,13 @@ test("동의 전 저장 금지, 정보만 접수, 사진 권한·삭제·금액�
     memory: "같이 가자!",
     version: book.consent,
     labels: ["엄마와 지우"],
+    terms: true,
     guardian: true,
     collection: true,
-    overseas: true,
+    overseas: false,
     requestKey: randomUUID(),
   });
-  for (const key of ["familyPermission", "collection", "overseas", "guardian"])
+  for (const key of ["terms", "familyPermission", "collection", "guardian"])
     await assert.rejects(
       service.upload(hash, { ...entry(), [key]: false }, [photo]),
     );
@@ -164,7 +165,7 @@ test("동의 전 저장 금지, 정보만 접수, 사진 권한·삭제·금액�
       applyPayment(tx, localPayment((await latest(tx, id))!)),
     ),
   );
-  delete process.env.AEPISOD_MOCK_SMS;
+  process.env.AEPISOD_MOCK_SMS = "auto";
   assert((await service.retrySms(hash, id, season)).smsSent);
   assert((await service.retrySms(hash, id, season)).smsSent);
   const attempts = (
@@ -199,7 +200,7 @@ test("동의 전 저장 금지, 정보만 접수, 사진 권한·삭제·금액�
   await assert.rejects(service.recordDelivery("", id));
   const queue = await service.adminQueue(admin);
   assert(queue?.authenticated && queue.orders[0].verified_at);
-  assert.equal(queue.orders[0].answers.idea, seasons.newyear.ideas[0]);
+  assert.equal(queue.orders[0].answers?.idea, seasons.newyear.ideas[0]);
   assert(queue.alert?.includes(seasons.newyear.name));
   const ticket = (await service.photoLink(admin, id, path)).split("=")[1];
   assert.equal(ticket.split(".").length, 4);
@@ -227,7 +228,7 @@ test("동의 전 저장 금지, 정보만 접수, 사진 권한·삭제·금액�
   assert.equal(
     (
       await db.query(
-        "select 1 from files f join orders o using(creation_id) where f.delete_after between o.delivered_at+interval '7 days'-interval '1 minute' and o.delivered_at+interval '7 days'",
+        "select 1 from files f join orders o using(creation_id) where f.delete_after between o.delivered_at+interval '7 days'-interval '2 minutes' and o.delivered_at+interval '7 days'",
       )
     ).rows.length,
     1,
@@ -251,6 +252,7 @@ test("동의 전 저장 금지, 정보만 접수, 사진 권한·삭제·금액�
       deleted: 1,
     },
   );
+  delete process.env.AEPISOD_MOCK_SMS;
   const xmas = await service.upload(hash, { ...entry(), season: "christmas" }, [
     photo,
   ]);

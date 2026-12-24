@@ -1,15 +1,18 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
+import { Measurement } from "./pixel";
 import Link from "next/link";
 import { regexes } from "zod/v4/core";
 import Image from "next/image";
 import {
   book,
+  attribution,
   seasons,
   ideaError,
   validPhone,
   withChild,
   type Season,
+  type StoryDisplay,
   type Details,
   type Draft,
 } from "@/products/storybook/product";
@@ -142,15 +145,39 @@ function Choices({
 }
 
 export function Storybook({
+  display,
+  source,
+  legal,
+  consent,
   season,
   initial,
   remaining,
 }: {
   season: Season;
   initial?: Draft;
+  display: StoryDisplay;
+  source: Record<string, string>;
+  legal: React.ReactNode;
+  consent: React.ReactNode;
   remaining: number | null;
 }) {
   const [draft, setDraft] = useState(initial);
+  const firstSource = useRef(source);
+  useEffect(() => {
+    // A tab remembers only campaign codes until the application is saved.
+    const key = "ae-book-source-" + season;
+    try {
+      if (draft) {
+        sessionStorage.removeItem(key);
+        return;
+      }
+      const previous = sessionStorage.getItem(key);
+      if (previous !== null)
+        firstSource.current = attribution(JSON.parse(previous));
+      else sessionStorage.setItem(key, JSON.stringify(source));
+    } catch {}
+  }, [draft, season, source]);
+  const [campaign, setCampaign] = useState(source);
   const [preview, setPreview] = useState<File>();
   const [deleted, setDeleted] = useState(false);
   const [closed, setClosed] = useState(false);
@@ -193,8 +220,15 @@ export function Storybook({
     if (!ready || busy) return;
     setBusy(true);
     try {
+      if (step === 0) setCampaign(firstSource.current);
       if (step < 2)
-        await unwrap(trackBook(season, step === 0 ? "start" : "selected"));
+        await unwrap(
+          trackBook(
+            season,
+            step === 0 ? "start" : "selected",
+            firstSource.current,
+          ),
+        );
       go(step + 1);
     } catch (e) {
       setError((e as Error).message);
@@ -215,6 +249,7 @@ export function Storybook({
   if (draft)
     return (
       <Preparation
+        display={display}
         draft={draft}
         file={preview}
         closed={closed}
@@ -247,6 +282,9 @@ export function Storybook({
     <div ref={container}>
       {step === 6 ? (
         <Photos
+          source={campaign}
+          consent={consent}
+          recipient={display.recipient}
           details={{
             ...data,
             name: name.trim(),
@@ -270,7 +308,11 @@ export function Storybook({
         >
           <Screen busy={busy}>
             {step === 0 ? (
-              <Start season={season} />
+              <>
+                <Start season={season} />
+                {display.pixel && <Measurement pixel={display.pixel} />}
+                <div className="px-5">{legal}</div>
+              </>
             ) : (
               <>
                 <Bar back={() => go(step - 1)} step={step} />

@@ -1,11 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  experimental:
-    process.env.NODE_ENV === "development" &&
-    process.env.AEPISOD_STORYBOOK_DEMO === "1"
-      ? { serverActions: { bodySizeLimit: "6mb" } }
-      : {},
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   devIndicators: false,
   poweredByHeader: false,
   logging: false,

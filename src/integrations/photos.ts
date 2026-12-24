@@ -1,4 +1,5 @@
 import "server-only";
+import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import {
   mkdir,
   readFile,
@@ -46,4 +47,29 @@ export async function removeOrphans(keep: Set<string>) {
     const id = name.slice(0, -4);
     if (!keep.has(id)) await removePhoto(id);
   }
+}
+
+// The encryption key stays in Vercel. Bind each blob to the file and order.
+function photoKey() {
+  const value = process.env.STORYBOOK_PHOTO_KEY;
+  if (!value || !/^[a-f0-9]{64}$/i.test(value))
+    throw new Error("사진 보관 설정을 확인해 주세요.");
+  return Buffer.from(value, "hex");
+}
+export function sealPhoto(id: string, path: string, bytes: Buffer) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", photoKey(), iv);
+  cipher.setAAD(Buffer.from(id + ":" + path));
+  const data = Buffer.concat([cipher.update(bytes), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), data]);
+}
+export function openPhoto(id: string, path: string, bytes: Buffer) {
+  const decipher = createDecipheriv(
+    "aes-256-gcm",
+    photoKey(),
+    bytes.subarray(0, 12),
+  );
+  decipher.setAAD(Buffer.from(id + ":" + path));
+  decipher.setAuthTag(bytes.subarray(12, 28));
+  return Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]);
 }

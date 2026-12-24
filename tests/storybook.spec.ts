@@ -3,6 +3,8 @@ import { mkdirSync } from "node:fs";
 import { seasons, type Season } from "../src/products/storybook/product";
 
 const path = "/product/storybook";
+const ad =
+  "?utm_source=meta&utm_medium=paid&utm_campaign=xmas_storybook_2612&utm_content=a_collage";
 async function shot(page: Page, id: Season, name: string) {
   const folder = ".local/screenshots/storybook/" + id + "/";
   mkdirSync(folder, { recursive: true });
@@ -23,7 +25,13 @@ async function shot(page: Page, id: Season, name: string) {
 async function start(page: Page, id: Season, width = 375) {
   const sale = seasons[id];
   await page.setViewportSize({ width, height: 812 });
-  const response = await page.goto(path + "/" + id);
+  const response = await page.goto(
+    path + "/" + id + (id === "christmas" ? ad : ""),
+  );
+  if (id === "christmas") {
+    await page.reload();
+    await page.goto(path + "/" + id);
+  }
   expect(response?.status()).toBe(200);
   expect(response?.headers()["cache-control"]).toContain("no-store");
   const main = page.locator("main");
@@ -94,12 +102,40 @@ async function start(page: Page, id: Season, width = 375) {
       .fill("왼쪽부터 " + name + ", 아빠");
   const submit = page.getByRole("button", { name: "다 넣었어요" });
   await expect(main).toContainText("광고나 AI 학습에 쓰지 않아요.");
-  await page.getByLabel("모두 동의해요").check();
-  await expect(submit).toBeEnabled();
-  await page.getByLabel(/해외 AI/).uncheck();
-  await expect(submit).toBeDisabled();
-  await page.getByLabel(/해외 AI/).check();
-  await expect(page.getByLabel("모두 동의해요")).toBeChecked();
+  if (process.env.TEST_STORY_AI)
+    for (const phrase of [
+      "미국의 가상 그림사",
+      "업체 보관 기간은 0일",
+      "해외 이전 동의를 거부할 수 있어요",
+    ])
+      await expect(main).toContainText(phrase);
+  const policy = await page.request.get("/legal/storybook-privacy");
+  const policyText = (await policy.text()).replaceAll("<!-- -->", "");
+  expect(policyText).toContain("애피소드 팀 개인정보 담당");
+  expect(policyText).toContain("hapisode1219@gmail.com");
+  expect(policyText).toContain("환불이나 사진 삭제");
+  expect(policyText).not.toMatch(
+    /사업자등록번호|사업자정보 확인|사업장 |통신판매 |tel:/,
+  );
+  if (process.env.TEST_STORY_AI) {
+    expect(policyText).toContain("미국의 가상 그림사");
+    expect(policyText).toContain("업체 보관 기간은 0일");
+    await page.getByLabel("해외 이전 외 세 항목에 동의해요").check();
+    await expect(page.getByLabel(/해외 AI/)).not.toBeChecked();
+    await expect(submit).toBeDisabled();
+    await page.getByLabel(/해외 AI/).check();
+    await expect(submit).toBeEnabled();
+    await expect(
+      page.getByLabel("해외 이전 외 세 항목에 동의해요"),
+    ).toBeChecked();
+  } else {
+    for (const name of ["Vercel", "Supabase", "그로블", "Discord"])
+      expect(policyText).toContain(name);
+    expect(policyText).not.toContain("가상 그림사");
+    await expect(page.getByLabel(/해외 AI/)).toHaveCount(0);
+    await page.getByLabel("모두 동의해요").check();
+    await expect(submit).toBeEnabled();
+  }
   if (width === 375) await shot(page, id, "03-photos");
   return submit;
 }
@@ -134,6 +170,11 @@ for (const id of ["christmas", "newyear"] as const)
       const modal = page.getByRole("dialog");
       await expect(modal).toContainText("4,900원");
       await expect(modal).toContainText("전액 환불해 드려요");
+      await expect(modal).toContainText(
+        "결제와 판매자 정보는 그로블 결제 화면에서 확인할 수 있어요",
+      );
+      await expect(modal).toContainText("결제한 뒤 24시간 안에 이메일로");
+      await expect(modal).not.toContainText("10분");
       await expect(page.locator("main")).not.toContainText(
         /사람이|완성|그리고 있어요|인증번호/,
       );
@@ -147,6 +188,9 @@ for (const id of ["christmas", "newyear"] as const)
       await expect(
         page.getByRole("heading", { name: /접수 완료/ }),
       ).toBeVisible();
+      await expect(page.locator("main")).not.toContainText(
+        "보호자 동의를 확인했어요",
+      );
       await shot(page, id, "06-received");
       await page.goto("/admin/storybook");
       await page
@@ -156,21 +200,66 @@ for (const id of ["christmas", "newyear"] as const)
       const order = page
         .locator("section")
         .filter({ hasText: id + "@example.com" });
+      await expect(order.getByText("보낼 문장 복사")).toBeVisible();
+      await page.getByText("유입 경로별 하루 합계").click();
+      const entry = page
+        .getByText(id === "christmas" ? /utm_content=a_collage/ : /직접 방문/)
+        .locator("..");
+      await expect(entry).toContainText(
+        "시작 1 · 사진 1 · 50% 1 · 결제 클릭 1 · 완료 1",
+      );
+      await expect(order.getByText(/내려받기/)).toHaveCount(0);
+      const endpoint = "/api/storybook/orders";
+      const headers = {
+        Authorization: "Bearer " + process.env.TEST_WORKER_TOKEN!,
+      };
+      const jobs = async () =>
+        (await request.get(endpoint, { headers })).json();
+      expect((await request.get(endpoint)).status()).toBe(401);
+      expect((await jobs()).orders).toHaveLength(0);
+      await order.getByRole("checkbox").check();
+      await order.getByRole("button", { name: "보냄" }).click();
       await expect(order).toContainText(seasons[id].choices[0].title);
-      await expect(order).toContainText("동의 안내 문자 발송 (모의)");
+      await expect(order).toContainText("동의 안내 문자 발송");
       await expect(
         page.getByText(
           new RegExp("결제 완료 · " + seasons[id].name + " · 4,900원"),
         ),
       ).toBeAttached();
       await expect(page.getByText("동의 확인함")).toHaveCount(0);
+      const work = (await jobs()).orders;
+      expect(work).toHaveLength(1);
+      expect(work[0].id).toBe(await order.getAttribute("data-order-id"));
+      expect(work[0].externalAiAllowed).toBe(false);
+      expect(work[0]).not.toHaveProperty("phone");
+      const url = work[0].photos[0].url;
+      expect((await request.get(url)).status()).toBe(401);
+      const photo = await request.get(url, { headers });
+      expect(photo.headers()["content-type"]).toBe("image/jpeg");
+      expect(photo.headers()["cache-control"]).toContain("no-store");
       const download = page.waitForEvent("download");
       await order.getByRole("button", { name: /내려받기/ }).click();
       const file = await download;
       expect(await file.failure()).toBeNull();
       expect((await request.get(file.url())).status()).toBe(404);
-      await order.getByRole("checkbox").check();
-      await order.getByRole("button", { name: "발송 시각 기록" }).click();
+      if (id === "christmas") {
+        const complete = endpoint + "/" + work[0].id + "/complete";
+        for (let i = 0; i < 2; i++)
+          expect(
+            (
+              await request.post(complete, {
+                headers,
+                data: { delivered: true },
+              })
+            ).status(),
+          ).toBe(204);
+        expect((await request.get(url, { headers })).status()).toBe(404);
+        expect((await jobs()).orders).toHaveLength(0);
+        await page.reload();
+      } else {
+        await order.getByRole("checkbox").check();
+        await order.getByRole("button", { name: "발송 시각 기록" }).click();
+      }
       await expect(order.getByText(/발송 기록 ·/)).toBeVisible();
       expect(outside).toEqual([]);
     },
@@ -195,4 +284,10 @@ test("320px · 시즌 분리, 직접 정한 이야기, 동작 줄이기와 직�
   await expect(page.getByText("사진과 답을 지웠어요")).toBeVisible();
   await page.reload();
   await expect(page.getByText("우리 아이 동화 만들기")).toBeVisible();
+});
+
+test("기본 주소에서 4개 UTM만 유지하고 외부 식별자 제거", async ({ page }) => {
+  await page.goto(path + ad + "&fbclid=ignored&utm_term=ignored");
+  expect(new URL(page.url()).pathname).toBe(path + "/christmas");
+  expect(new URL(page.url()).search).toBe(ad);
 });

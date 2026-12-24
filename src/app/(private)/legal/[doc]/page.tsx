@@ -1,8 +1,21 @@
+import { storyContext } from "@/features/storybook/service";
+import { LegalStory } from "../../product/storybook/disclosure";
 import { notFound } from "next/navigation";
 import { productsOpen } from "@/server/release";
 import { documents } from "@/server/editorial";
 export default async function Legal({ params }: PageProps<"/legal/[doc]">) {
   const { doc } = await params;
+  if (doc === "storybook-privacy" || doc === "storybook-terms") {
+    const context = await storyContext();
+    if (!context?.seller) notFound();
+    return (
+      <LegalStory
+        s={context.seller}
+        privacy={doc === "storybook-privacy"}
+        pixel={!!context.display.pixel}
+      />
+    );
+  }
   if (!productsOpen || !Object.hasOwn(documents, doc)) notFound();
   const source = documents[doc as keyof typeof documents];
   return (

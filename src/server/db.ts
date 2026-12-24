@@ -170,6 +170,19 @@ export async function initializeDatabase(db: PGlite) {
           "utf8",
         ),
       );
+    if (
+      !(
+        await tx.query(
+          "select 1 where to_regclass('public.storybook_photos') is not null",
+        )
+      ).rows.length
+    )
+      await tx.exec(
+        await readFile(
+          "supabase/migrations/0006_storybook_storage.sql",
+          "utf8",
+        ),
+      );
     if (process.env.AEPISOD_STORYBOOK_DEMO === "1")
       await tx.exec(
         await readFile("supabase/seed.storybook.local.sql", "utf8"),

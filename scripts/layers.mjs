@@ -61,7 +61,14 @@ const allowed = {
 
 // Only named reads belong in server-rendered screens.
 const reads = {
-  storybook: ["seasonRoute", "storyHome", "adminQueue", "downloadPhoto"],
+  storybook: [
+    "storyContext",
+    "returned",
+    "seasonRoute",
+    "storyHome",
+    "adminQueue",
+    "downloadPhoto",
+  ],
   health: ["databaseReady"],
   access: ["owner", "preview"],
 
@@ -115,11 +122,14 @@ export const layers = {
       if (from === "screen" && to === "service") {
         const feature = target.split("/")[1];
         const names =
-          file === "app/api/webhooks/groble/route" && feature === "results"
-            ? ["runPending"]
-            : file === "app/api/webhooks/groble/route" && feature === "orders"
-              ? ["receiveGroble"]
-              : reads[feature];
+          file === "app/api/storybook/orders/[[...parts]]/route" &&
+          feature === "storybook"
+            ? ["workerRequest"]
+            : file === "app/api/webhooks/groble/route" && feature === "results"
+              ? ["runPending"]
+              : file === "app/api/webhooks/groble/route" && feature === "orders"
+                ? ["receiveGroble"]
+                : reads[feature];
         if (
           node.type !== "ImportDeclaration" ||
           !node.specifiers.every((spec) => names?.includes(spec.imported?.name))
