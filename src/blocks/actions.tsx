@@ -139,7 +139,7 @@ export function Writing({
       <p>
         {retrying
           ? "마음에 들지 않게 나온 부분을 다시 쓰고 있어요"
-          : "별명과 골라 주신 답으로 한 장씩 쓰는 중이에요. 화면을 닫았다 와도 이어져요"}
+          : "입력한 이름과 골라 주신 답으로 한 장씩 쓰는 중이에요. 화면을 닫았다 와도 이어져요"}
       </p>
     </div>
   );
@@ -241,7 +241,7 @@ export function Sharing({
   return (
     <section className="mt-12 space-y-3">
       <h2 className="text-heading">가족에게 소개 카드 보내기</h2>
-      <p>별명이 함께 보여요</p>
+      <p>입력한 이름이 함께 보여요</p>
       <button
         className="action secondary"
         disabled={busy || !ready}

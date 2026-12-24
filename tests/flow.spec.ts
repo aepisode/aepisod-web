@@ -33,7 +33,12 @@ async function quiz(page: Page, p: Product, shot = false, outsideAge = false) {
     );
     await expect(page.locator("h1")).toBeVisible();
     if (q.type === "name") {
-      const field = page.getByLabel("별명", { exact: true });
+      const field = page.getByLabel("아이 이름", { exact: true });
+      await expect(page.locator("h1")).toHaveText("아이의 이름은 무엇인가요?");
+      await expect(field).toHaveAccessibleDescription(
+        "본명 대신 별명을 적어도 돼요.",
+      );
+      await expect(field).toHaveAttribute("placeholder", "예: 도윤");
       await field.fill("🥕");
       await expect(page.locator("main [role=alert]")).toBeVisible();
       await field.fill("가".repeat(20));
@@ -73,9 +78,53 @@ async function consent(page: Page) {
   await expect(page.getByText("출시 기념 50% 할인 14,900원")).toBeVisible();
   await page.getByLabel("결과를 다시 받을 이메일").fill(email);
   await expect(submit).toBeDisabled();
-  for (const box of await page.getByRole("checkbox").all()) await box.check();
+  await page.getByRole("checkbox", { name: "모두 동의" }).check();
+  await expect(submit).toBeEnabled();
   await submit.tap();
 }
+test("결제 전 본문을 읽어도 동의 상태가 유지되고 모두 동의는 네 항목과 연동된다", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/product/" + products[0].slug + "/start");
+  await quiz(page, products[0]);
+  await page.locator("button.action:not(.secondary)").tap();
+  const group = page.getByRole("group", { name: "결제 전 동의" });
+  const all = group.getByRole("checkbox", { name: "모두 동의" });
+  const items = group.locator("input[required]");
+  const details = group.getByRole("button");
+  const bodies = group.locator("p");
+  const submit = button(page, "결제하러 가기");
+  await expect(items).toHaveCount(4);
+  await expect(group.locator("input:checked")).toHaveCount(0);
+  await expect(group.locator("button[aria-expanded=false]")).toHaveCount(4);
+  await expect(group.locator("p:visible")).toHaveCount(0);
+  await details.first().tap();
+  await expect(bodies.first()).toBeVisible();
+  await expect(group.locator("p:visible")).toHaveCount(1);
+  await expect(group.locator("input:checked")).toHaveCount(0);
+  await items.first().check();
+  await details.first().tap();
+  await expect(bodies.first()).toBeHidden();
+  await expect(items.first()).toBeChecked();
+  await expect(all).toBeChecked({ indeterminate: true });
+  await all.tap();
+  await expect(group.locator("input[required]:checked")).toHaveCount(4);
+  await expect(submit).toBeDisabled();
+  await page.getByLabel("결과를 다시 받을 이메일").fill(email);
+  await expect(submit).toBeEnabled();
+  await items.last().uncheck();
+  await expect(all).toBeChecked({ indeterminate: true });
+  await expect(submit).toBeDisabled();
+  await items.last().check();
+  await expect(all).toBeChecked();
+  await all.uncheck();
+  await expect(group.locator("input:checked")).toHaveCount(0);
+  await expect(submit).toBeDisabled();
+  for (const box of await items.all()) await box.check();
+  await expect(all).toBeChecked();
+  await expect(submit).toBeEnabled();
+});
 function chaptersFor(p: Product): Chapter[] {
   return JSON.parse(
     readFileSync(".local/editorial/samples/" + p.slug + ".json", "utf8"),
@@ -464,7 +513,7 @@ test("소개별 기본 답, 변경, 탭 복원과 생일 다시 입력", async (
   await page.goto("/product/talent/start");
   await page.getByRole("radio").first().check();
   await button(page, "다음").click();
-  await page.getByLabel("별명").fill("가나다라마바사아");
+  await page.getByLabel("아이 이름").fill("가나다라마바사아");
   await button(page, "다음").click();
   await page.getByLabel("양력 생일").fill("20200401");
   await button(page, "다음").click();

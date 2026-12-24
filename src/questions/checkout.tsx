@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useId, useState, useRef } from "react";
 import type { Answers, ConsentCopy, Source } from "@/products/types";
 import type { Offer } from "@/server/types";
 import { begin } from "@/features/access/actions";
@@ -6,6 +6,47 @@ import { openOrder } from "@/features/orders/actions";
 import { unwrap } from "@/blocks/action-result";
 import { Price } from "@/blocks/price";
 import { LegalLinks } from "@/blocks/legal-links";
+
+function ConsentItem({
+  item: { title, body },
+  checked,
+  onChange,
+}: {
+  item: ConsentCopy["items"][number];
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const id = useId();
+  return (
+    <div className="border-t border-line py-3">
+      <div className="flex items-center gap-2">
+        <label className="flex min-h-11 grow cursor-pointer items-center gap-3">
+          <input
+            type="checkbox"
+            required
+            checked={checked}
+            onChange={(e) => onChange(e.target.checked)}
+          />
+          {title}
+        </label>
+        <button
+          type="button"
+          className="minor shrink-0"
+          aria-expanded={expanded}
+          aria-controls={id}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          <span className="sr-only">{title} 상세 내용 </span>
+          {expanded ? "접기" : "보기"}
+        </button>
+      </div>
+      <p id={id} hidden={!expanded} className="mt-3 text-ink-sub">
+        {body}
+      </p>
+    </div>
+  );
+}
 
 export function Checkout({
   source,
@@ -29,8 +70,10 @@ export function Checkout({
     [error, setError] = useState("");
   const request = useRef("");
   const [sent, setSent] = useState("");
+  const allAgreed = agreed.length === 4 && agreed.every(Boolean);
+  const canSubmit = !busy && !!email.trim() && allAgreed;
   async function submit() {
-    if (busy) return;
+    if (!canSubmit) return;
     setBusy(true);
     setError("");
     try {
@@ -121,24 +164,32 @@ export function Checkout({
           }}
         />
       </label>
-      <fieldset className="mt-6 divide-y divide-line" disabled={busy}>
+      <fieldset className="mt-6" disabled={busy}>
         <legend className="text-heading">결제 전 동의</legend>
-        {copy.items.map(({ title, body }, i) => (
-          <div className="py-4" key={title}>
-            <label className="flex min-h-11 items-start gap-3 font-semibold">
-              <input
-                className="mt-1"
-                type="checkbox"
-                required
-                checked={agreed[i]}
-                onChange={() =>
-                  setAgreed((a) => a.map((v, j) => (j === i ? !v : v)))
-                }
-              />
-              {title}
-            </label>
-            <p className="mt-2 text-label text-ink-sub">{body}</p>
-          </div>
+        <label className="flex min-h-14 cursor-pointer items-center gap-3 font-semibold">
+          <input
+            type="checkbox"
+            checked={allAgreed}
+            ref={(input) => {
+              if (input)
+                input.indeterminate = !allAgreed && agreed.some(Boolean);
+            }}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              setAgreed(agreed.map(() => checked));
+            }}
+          />
+          모두 동의
+        </label>
+        {copy.items.map((item, i) => (
+          <ConsentItem
+            key={item.title}
+            item={item}
+            checked={agreed[i]}
+            onChange={(checked) =>
+              setAgreed((a) => a.map((v, j) => (j === i ? checked : v)))
+            }
+          />
         ))}
       </fieldset>
       <LegalLinks />
@@ -156,12 +207,7 @@ export function Checkout({
           <p className="error">{error}</p>
         </div>
       )}
-      <button
-        className="action"
-        disabled={
-          busy || !email.trim() || agreed.length !== 4 || !agreed.every(Boolean)
-        }
-      >
+      <button className="action" disabled={!canSubmit}>
         {busy ? "여는 중…" : error ? "다시 하기" : "결제하러 가기"}
       </button>
     </form>

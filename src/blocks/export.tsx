@@ -121,7 +121,7 @@ export function Export({
   }
   return (
     <div className="mt-4 text-center">
-      <p className="text-label text-ink-sub">별명이 함께 보여요</p>
+      <p className="text-label text-ink-sub">입력한 이름이 함께 보여요</p>
       <div className="mt-2 flex gap-2">
         <button
           type="button"

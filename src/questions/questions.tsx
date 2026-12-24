@@ -270,7 +270,9 @@ function Flow({
           {text(q.title)}
         </h1>
         {q.help && (
-          <p className="mt-3 text-center text-ink-sub">{text(q.help)}</p>
+          <p id="question-help" className="mt-3 text-center text-ink-sub">
+            {text(q.help)}
+          </p>
         )}
         <fieldset aria-labelledby="question" className="mt-6 space-y-3">
           {q.type === "choice" &&
@@ -302,8 +304,10 @@ function Flow({
             <input
               className="field"
               placeholder={q.placeholder}
-              aria-label="별명"
-              aria-describedby="error"
+              aria-label="아이 이름"
+              aria-describedby={
+                message ? "question-help error" : "question-help"
+              }
               aria-invalid={!!message}
               value={answers.name ?? ""}
               onChange={(e) => update(e.target.value)}

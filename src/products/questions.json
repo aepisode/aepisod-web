@@ -1,6 +1,6 @@
 {
 "guardian":{"title":"{아이}가 뭐라고 불러요?","help":"결과 글에서 이 이름으로 불러 드려요","options":[{"id":"mom","label":"엄마"},{"id":"dad","label":"아빠"},{"id":"grandma","label":"할머니"},{"id":"grandpa","label":"할아버지"}]},
-"nickname":{"title":"아이를 뭐라고 부를까요?","help":"본명 말고 별명이나 태명으로 적어 주세요. 한글 1~8자","placeholder":"예: 콩이"},
+"nickname":{"title":"아이의 이름은 무엇인가요?","help":"본명 대신 별명을 적어도 돼요.","placeholder":"예: 도윤"},
 "childBirthday":{"title":"{아이}는 언제 태어났어요?","help":"생일은 이 휴대폰 안에서만 여덟 글자로 바꾸고, 저장하지 않아요"},
 "childTime":{"title":"태어난 시간도 알고 있나요?","help":"몰라도 괜찮아요. 여섯 글자로 볼게요"},
 "parentBirthday":{"title":"{보호자}는 언제 태어났어요?","help":"{보호자} 생일도 휴대폰 안에서만 쓰고 저장하지 않아요"},
