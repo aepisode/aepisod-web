@@ -247,6 +247,10 @@ export function LegalStory({
         </>
       )}
       <p>변경 사항은 이 페이지에 미리 안내합니다.</p>
+      <p className="mt-6">
+        환불이나 사진 삭제는 신청한 이메일에서 {s.email}로 신청일과 요청 내용을
+        보내 주세요. 사진은 첨부하지 마세요.
+      </p>
       <SellerInfo s={s} />
     </main>
   );
