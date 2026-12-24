@@ -142,6 +142,7 @@ function Choices({
 }
 
 export function Storybook({
+  arrived,
   display,
   source,
   legal,
@@ -150,6 +151,7 @@ export function Storybook({
   initial,
   remaining,
 }: {
+  arrived?: string;
   season: Season;
   initial?: Draft;
   display: StoryDisplay;
@@ -246,6 +248,7 @@ export function Storybook({
   if (draft)
     return (
       <Preparation
+        arrived={arrived === draft.id}
         display={display}
         draft={draft}
         file={preview}

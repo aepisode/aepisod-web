@@ -21,7 +21,7 @@ export default async function Page() {
             이미 결제했다면 다시 결제하지 마세요. 신청한 브라우저에서 확인해
             주세요.
           </p>
-          {draft && <Wait />}
+          {draft && <Wait id={draft.id} />}
           {context.seller && (
             <a className="minor mt-6" href={"mailto:" + context.seller.email}>
               결제 문의하기

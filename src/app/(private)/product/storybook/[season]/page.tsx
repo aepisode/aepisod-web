@@ -1,3 +1,4 @@
+import { cookies } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { owner } from "@/features/access/service";
 import {
@@ -48,6 +49,7 @@ export default async function Page({ params, searchParams }: Props) {
           legal={seller && <SellerInfo s={seller} />}
           consent={seller && <ConsentDetails s={seller} />}
           season={season}
+          arrived={(await cookies()).get("ae-book-arrived")?.value}
           initial={home.draft}
           remaining={home.remaining}
         />

@@ -183,6 +183,23 @@ for (const id of ["christmas", "newyear"] as const)
       expect(await stranger.text()).not.toContain(id + "@example.com");
       await page.getByRole("button", { name: "동화 만들기 시작" }).click();
       await expect(page.getByText(seasons[id].name)).toBeVisible();
+      // Coming back before the notice arrives must not offer payment again.
+      await page.reload();
+      await expect(
+        page.getByRole("heading", { name: "결제를 확인하고 있어요" }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "동화 만들기 시작" }),
+      ).toHaveCount(0);
+      await expect(page.getByText("지금 지우기")).toHaveCount(0);
+      await shot(page, id, "05-waiting");
+      await page
+        .getByRole("button", { name: "아직 결제하지 않았어요" })
+        .click();
+      await expect(page.getByRole("dialog")).not.toContainText(
+        "휴대폰 번호로 인증",
+      );
+      await page.getByRole("button", { name: "동화 만들기 시작" }).click();
       await shot(page, id, "05-groble");
       await page.getByRole("button", { name: "4,900원 결제하기" }).click();
       await expect(
@@ -206,7 +223,7 @@ for (const id of ["christmas", "newyear"] as const)
         .getByText(id === "christmas" ? /utm_content=a_collage/ : /직접 방문/)
         .locator("..");
       await expect(entry).toContainText(
-        "시작 1 · 사진 1 · 50% 1 · 결제 클릭 1 · 완료 1",
+        "시작 1 · 사진 1 · 50% 1 · 결제 클릭 2 · 완료 1",
       );
       await expect(order.getByText(/내려받기/)).toHaveCount(0);
       const endpoint = "/api/storybook/orders";
@@ -290,4 +307,54 @@ test("기본 주소에서 4개 UTM만 유지하고 외부 식별자 제거", asy
   await page.goto(path + ad + "&fbclid=ignored&utm_term=ignored");
   expect(new URL(page.url()).pathname).toBe(path + "/christmas");
   expect(new URL(page.url()).search).toBe(ad);
+});
+
+test("그로블에서 돌아온 뒤 알림이 늦으면 다시 결제할 수 없고, 도착하면 접수 완료", async ({
+  page,
+  context,
+}) => {
+  await (await start(page, "newyear")).click();
+  await page.getByRole("button", { name: "동화 만들기 시작" }).click();
+  await expect(
+    page.getByRole("button", { name: "4,900원 결제하기" }),
+  ).toBeVisible();
+  // A second tab still shows the simulated window while this one comes back.
+  const back = await context.newPage();
+  await back.goto(path + "/newyear");
+  const { id } = await back.evaluate(async () => {
+    const text = document.documentElement.innerHTML;
+    return {
+      id: text.match(/\\"initial\\":\{\\"id\\":\\"([0-9a-f-]{36})/)?.[1],
+    };
+  });
+  expect(id).toBeTruthy();
+  const url = new URL(page.url());
+  await context.addCookies([
+    {
+      name: "ae-book-return",
+      value: id!,
+      domain: url.hostname,
+      path: "/return",
+    },
+  ]);
+  await back.goto("/return/storybook");
+  await expect(
+    back.getByRole("heading", { name: "결제 내역을 확인하고 있어요" }),
+  ).toBeVisible();
+  await expect
+    .poll(async () =>
+      (await context.cookies(url.origin + path)).some(
+        (c) => c.name === "ae-book-arrived" && c.value === id,
+      ),
+    )
+    .toBe(true);
+  await back.goto(path + "/newyear");
+  await expect(
+    back.getByRole("heading", { name: "결제를 확인하고 있어요" }),
+  ).toBeVisible();
+  await expect(back.getByRole("button", { name: /결제/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "4,900원 결제하기" }).click();
+  await expect(back.getByRole("heading", { name: /접수 완료/ })).toBeVisible({
+    timeout: 15000,
+  });
 });

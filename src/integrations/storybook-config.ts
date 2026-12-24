@@ -1,6 +1,6 @@
 import "server-only";
 import { z } from "zod";
-import { book } from "@/products/storybook/product";
+import { book, grobleIds } from "@/products/storybook/product";
 
 const text = z
   .string()
@@ -81,10 +81,15 @@ export const remoteStory = () =>
   !!process.env.AEPISOD_DATABASE_URL &&
   /^[a-f0-9]{64}$/i.test(process.env.STORYBOOK_PHOTO_KEY ?? "") &&
   (process.env.STORYBOOK_ADMIN_TOKEN?.length ?? 0) >= 32;
+export function checkoutProduct() {
+  if (localStory()) return grobleIds[0];
+  return Object.entries(book.checkouts).find(
+    ([, url]) => url === process.env.GROBLE_STORYBOOK_URL,
+  )?.[0];
+}
 export function checkoutConfigured() {
   return (
-    process.env.GROBLE_STORYBOOK_URL ===
-      "https://groble.im/payment/" + book.grobleId &&
+    !!checkoutProduct() &&
     Number(process.env.GROBLE_STORYBOOK_PRICE_KRW) === book.price
   );
 }

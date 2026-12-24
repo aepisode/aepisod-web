@@ -11,6 +11,7 @@ import {
 } from "@/server/errors";
 import {
   book,
+  grobleIds,
   attribution,
   type StoryDisplay,
   seasons,
@@ -47,6 +48,7 @@ import {
   localStory,
   remoteStory,
   storyEnabled,
+  checkoutProduct,
   storyHost,
   rehearsal,
   liveStory,
@@ -61,6 +63,7 @@ export async function storyContext() {
   const pixel = process.env.STORYBOOK_META_PIXEL_ID;
   const display: StoryDisplay = {
     recipient: recipientNotice(sellerDetails()),
+    matchPhone: checkoutProduct() === "pcum39",
     automatic: process.env.STORYBOOK_AUTOMATIC === "1",
     local: localStory(),
     rehearsal: rehearsal(),
@@ -155,7 +158,9 @@ async function available(tx: Session, season: Season) {
   requireOpen(season);
   const price = await manualSale(tx, book.id);
   return (
-    price?.price_krw === book.price && price.groble_product_id === book.grobleId
+    price?.price_krw === book.price &&
+    grobleIds.includes(price.groble_product_id) &&
+    !!checkoutProduct()
   );
 }
 const count = (
@@ -187,6 +192,7 @@ function state(
     amount: amount_krw,
     expires: delete_after.getTime(),
     paid: status === "paid",
+    opened: row.opened,
   };
 }
 
@@ -276,6 +282,7 @@ export async function upload(hash: string, input: Submission, files: File[]) {
           ...seasons[season],
         },
         source,
+        checkoutProduct()!,
       );
       const saved = await owned(tx, row.id, hash, season);
       if (saved.photos !== files.length) throw invalid();
@@ -343,11 +350,16 @@ export async function sawPreview(hash: string, id: string, season: Season) {
     await count(tx, season, "preview", row.source);
   });
 }
-export async function erase(hash: string, id: string, season: Season) {
+export async function erase(
+  hash: string,
+  id: string,
+  season: Season,
+  arrived = false,
+) {
   requireBook();
   await transaction(async (tx) => {
     const row = await owned(tx, id, hash, season);
-    if (row.status === "paid") throw invalid();
+    if (row.status === "paid" || arrived) throw invalid();
     if (localStory())
       for (const photo of await store.photos(tx, id))
         await removePhoto(photo.path);
@@ -375,10 +387,19 @@ async function payable(tx: Session, hash: string, id: string, season: Season) {
     );
   return row;
 }
-export async function startCheckout(hash: string, id: string, season: Season) {
+// A notice can arrive after the customer. Once a payment page has opened, a new
+// one needs an explicit "not paid yet", and never after Groble sent them back.
+export async function startCheckout(
+  hash: string,
+  id: string,
+  season: Season,
+  { unpaid = true, arrived = false } = {},
+) {
   requireOpen(season);
   return transaction(async (tx) => {
     const row = await payable(tx, hash, id, season);
+    if (row.status === "paid" || arrived || (row.opened && !unpaid))
+      return "waiting";
     if (row.status !== "pending") throw invalid();
     if (!rehearsal()) await reserveOrder(tx, id, book.id);
     requireOpen(season);

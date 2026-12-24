@@ -8,14 +8,22 @@ import {
   windowFor,
   verifyGroble,
   type PaymentEvent,
+  type UnlinkedPayment,
 } from "@/integrations/payment";
 import { products, getProduct } from "@/products/registry";
 import { validAnswers } from "@/products/story";
+import { book, grobleIds } from "@/products/storybook/product";
 import { campaign } from "@/products/source";
 import type { Answers, Source } from "@/products/types";
 import { consent } from "@/server/editorial";
 import { quote } from "@/integrations/pricing";
-import { discord, message, previewDiscord } from "@/integrations/discord";
+import {
+  discord,
+  message,
+  previewDiscord,
+  rejectedMessage,
+  unlinkedMessage,
+} from "@/integrations/discord";
 
 import * as orders from "./repository";
 
@@ -155,6 +163,7 @@ export async function manualOrder(
   email: string,
   season: { id: string; name: string; closes: string | null },
   source: Record<string, string>,
+  grobleId: string,
 ) {
   const price = await manualSale(tx, product);
   if (!price) throw invalid();
@@ -163,7 +172,7 @@ export async function manualOrder(
     { id, product_id: product, landing: season.id, source },
     price,
     email,
-    price.groble_product_id,
+    grobleId,
     season,
   );
 }
@@ -202,7 +211,12 @@ export async function applyPayment(tx: Session, event: PaymentEvent) {
   if (!(await orders.recordEvent(tx, event))) return { duplicate: true };
   const order = await orders.lockOrder(tx, event);
   if (!order) throw new FlowError(404, "NOT_FOUND", "주문을 찾을 수 없어요.");
-  if (order.groble_product_id !== event.productId) throw invalid();
+  // An application saved before the switch can be paid on either checkout.
+  if (
+    order.groble_product_id !== event.productId &&
+    !(order.product_id === book.id && grobleIds.includes(event.productId))
+  )
+    throw invalid();
   if (order.amount_krw !== event.amount)
     throw new FlowError(
       409,
@@ -298,19 +312,60 @@ export async function pay(
   });
 }
 
+// Without our reference, link only a single waiting application whose guardian
+// phone equals the phone Groble verified. Otherwise keep the payment for review.
+async function linkPayment(payment: UnlinkedPayment, phone?: string) {
+  const event = await transaction(async (tx) => {
+    if (await orders.knownPayment(tx, payment.paymentId)) return "duplicate";
+    const orderId = phone && (await orders.checkoutByPhone(tx, phone, payment));
+    return orderId ? { ...payment, type: "paid" as const, orderId } : undefined;
+  });
+  if (event === "duplicate") return { duplicate: true };
+  if (event)
+    try {
+      const { duplicate } = await transaction((tx) => applyPayment(tx, event));
+      return { duplicate, event };
+    } catch (e) {
+      if (!(e instanceof FlowError)) throw e;
+    }
+  return {
+    duplicate: !(await transaction((tx) => orders.recordEvent(tx, payment))),
+  };
+}
+
 type Schedule = (job: () => Promise<void>) => void;
 export async function receiveGroble(
   request: Request,
   schedule: Schedule,
   start: (id: string, hash: string) => Promise<void>,
 ) {
+  let rejected: number | undefined;
   try {
-    const event = await verifyGroble(request);
-    if (process.env.NODE_ENV === "production" && event.productId !== "pcum39")
+    const { event: received, phone } = await verifyGroble(request);
+    if (
+      process.env.NODE_ENV === "production" &&
+      !grobleIds.includes(received.productId)
+    )
       throw invalid();
-    const { duplicate, work } = await transaction((tx) =>
-      applyPayment(tx, event),
-    );
+    if (received.type === "paid" && grobleIds.includes(received.productId))
+      rejected = received.amount;
+    let event: PaymentEvent, duplicate: boolean;
+    let work: { id: string; hash: string } | undefined;
+    if (received.type === "unlinked") {
+      const linked = await linkPayment(received, phone);
+      if (!linked.event) {
+        if (!linked.duplicate)
+          schedule(() => discord(unlinkedMessage(received.amount)));
+        return new Response(null, { status: 204 });
+      }
+      event = linked.event;
+      duplicate = linked.duplicate;
+    } else {
+      event = received;
+      ({ duplicate, work } = await transaction((tx) =>
+        applyPayment(tx, received),
+      ));
+    }
     if (!duplicate) {
       // Both tasks start after commit. Notification failure cannot roll back a purchase.
       schedule(async () => {
@@ -327,6 +382,12 @@ export async function receiveGroble(
     }
     return new Response(null, { status: 204 });
   } catch (e) {
+    // Groble does not retry these, so a second payment or an expired
+    // application must reach the operator.
+    if (rejected && e instanceof FlowError && e.status < 500) {
+      const amount = rejected;
+      schedule(() => discord(rejectedMessage(amount)));
+    }
     return new Response(null, {
       status: e instanceof FlowError ? e.status : 500,
     });

@@ -85,7 +85,12 @@ export const seasons = {
 
 export const book = {
   id: "storybook",
-  grobleId: "pcum39",
+  // The first checkout takes new orders. The older sales page may still send
+  // notices for customers who opened it, and serves as the rollback target.
+  checkouts: {
+    BVfkKG: "https://www.groble.im/payment/BVfkKG",
+    pcum39: "https://groble.im/payment/pcum39",
+  },
   price: 4900,
   consent: "storybook-2026-12-24-v3",
   family: [
@@ -116,6 +121,8 @@ export const book = {
     "가족 그림을 그릴 차례예요",
   ],
 } as const;
+
+export const grobleIds: readonly string[] = Object.keys(book.checkouts);
 
 export function withChild(name: string) {
   return (
@@ -288,6 +295,7 @@ export type Draft = Pick<
   expires: number;
   amount: number;
   paid: boolean;
+  opened: boolean;
   smsSent: boolean;
   smsFailed: boolean;
 };
@@ -323,6 +331,7 @@ export function attribution(params: Record<string, unknown>) {
   return result;
 }
 export type StoryDisplay = {
+  matchPhone: boolean;
   recipient?: string;
   automatic: boolean;
   pixel?: string;

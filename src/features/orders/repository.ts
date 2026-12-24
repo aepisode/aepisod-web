@@ -2,7 +2,8 @@ import "server-only";
 import type { Session } from "@/server/db";
 import type { Creation, Offer, Order } from "@/server/types";
 import type { Answers, Product, Story, Source } from "@/products/types";
-import type { PaymentEvent } from "@/integrations/payment";
+import { grobleIds } from "@/products/storybook/product";
+import type { PaymentEvent, UnlinkedPayment } from "@/integrations/payment";
 
 export async function offer(
   tx: Session,
@@ -150,7 +151,34 @@ export async function lockOrder(tx: Session, e: PaymentEvent) {
     )
   ).rows[0];
 }
-export async function recordEvent(tx: Session, event: PaymentEvent) {
+export async function knownPayment(tx: Session, paymentId: string) {
+  return (
+    (
+      await tx.query("select 1 from orders where groble_payment_id=$1", [
+        paymentId,
+      ])
+    ).rows.length > 0
+  );
+}
+// Two candidates mean we cannot tell which family paid, so neither is chosen.
+export async function checkoutByPhone(
+  tx: Session,
+  phone: string,
+  e: UnlinkedPayment,
+) {
+  const { rows } = await tx.query<{ id: string }>(
+    `select o.id from orders o join creations c on c.id=o.creation_id join offers f on f.id=o.offer_id
+ where f.manual_limit is not null and o.status='pending' and o.groble_product_id=any($2::text[]) and o.amount_krw=$3
+ and o.checkout_at<=$4::timestamptz+interval '1 minute' and c.delete_after>now() and c.purged_at is null
+ and c.answers->>'phone'=$1 limit 2`,
+    [phone, grobleIds, e.amount, e.at],
+  );
+  return rows.length === 1 ? rows[0].id : undefined;
+}
+export async function recordEvent(
+  tx: Session,
+  event: PaymentEvent | UnlinkedPayment,
+) {
   const key = JSON.stringify([
     event.type,
     event.paymentId,

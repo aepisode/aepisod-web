@@ -7,6 +7,7 @@ import {
   sellerDetails,
   recipientNotice,
   liveStory,
+  checkoutProduct,
 } from "../src/integrations/storybook-config";
 import { prepareIllustration } from "../src/integrations/storybook";
 
@@ -31,6 +32,12 @@ test("사업자 표시 항목 생략, 필수 문의처와 결제 준비 확인",
     delete process.env.STORYBOOK_BUSINESS;
     process.env.STORYBOOK_AI_TRANSFER = "0";
     assert(liveStory());
+    assert.equal(checkoutProduct(), "pcum39");
+    process.env.GROBLE_STORYBOOK_URL = "https://www.groble.im/payment/other";
+    assert(!liveStory());
+    process.env.GROBLE_STORYBOOK_URL = book.checkouts.BVfkKG;
+    assert(liveStory());
+    assert.equal(checkoutProduct(), "BVfkKG");
     process.env.STORYBOOK_AI_TRANSFER = "1";
     assert(!liveStory());
     process.env.STORYBOOK_AI_TRANSFER = "0";
