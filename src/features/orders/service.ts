@@ -15,7 +15,7 @@ import { campaign } from "@/products/source";
 import type { Answers, Source } from "@/products/types";
 import { consent } from "@/server/editorial";
 import { quote } from "@/integrations/pricing";
-import { discord, message } from "@/integrations/discord";
+import { discord, message, previewDiscord } from "@/integrations/discord";
 
 import * as orders from "./repository";
 
@@ -140,6 +140,49 @@ export async function notify(id: string, hash: string, retry = false) {
   );
   await transaction((tx) => orders.recordMail(tx, id, sent));
 }
+export async function manualSale(tx: Session, product: string) {
+  const offer = await orders.manualOffer(tx, product);
+  if (
+    offer &&
+    (await orders.manualCount(tx, product, false)) < offer.manual_limit
+  )
+    return offer;
+}
+export async function manualOrder(
+  tx: Session,
+  product: string,
+  id: string,
+  email: string,
+) {
+  const price = await manualSale(tx, product);
+  if (!price) throw invalid();
+  return orders.insertOrder(
+    tx,
+    { id, product_id: product, landing: "main", source: {} },
+    price,
+    email,
+    price.groble_product_id,
+  );
+}
+export async function manualPayment(tx: Session, id: string, amount: number) {
+  assertLocal();
+  const order = await orders.latest(tx, id);
+  if (!order || order.amount_krw !== amount) throw invalid();
+  const event = localPayment(order);
+  const result = await applyPayment(tx, event);
+  if (result.work || result.duplicate) throw invalid();
+  return event;
+}
+export async function previewPaymentAlert(event: PaymentEvent) {
+  assertLocal();
+  const summary = await transaction((tx) =>
+    orders.receipt(tx, event.paymentId),
+  );
+  previewDiscord(message(event, summary));
+}
+export function countManual(tx: Session, product: string, stage: string) {
+  return orders.count(tx, { product, landing: "main", source: {} }, stage);
+}
 export async function applyPayment(tx: Session, event: PaymentEvent) {
   // The event reservation rolls back with any failed validation or write.
   if (!(await orders.recordEvent(tx, event))) return { duplicate: true };
@@ -166,9 +209,22 @@ export async function applyPayment(tx: Session, event: PaymentEvent) {
     if (
       order.expired ||
       order.status !== "pending" ||
-      !(await orders.freeReady(tx, order.creation_id))
+      !(order.manual_limit !== null
+        ? await orders.materialsReady(tx, order.creation_id)
+        : await orders.freeReady(tx, order.creation_id))
     )
       throw invalid();
+    if (order.manual_limit !== null) {
+      if (
+        (await orders.manualCount(tx, order.product_id, true)) >=
+        order.manual_limit
+      )
+        throw new FlowError(409, "FULL", "이번 새해 동화 접수가 끝났어요.");
+      await orders.markPaid(tx, order, event.paymentId, null, event.at);
+      await orders.retainFiles(tx, order.creation_id);
+      await countManual(tx, order.product_id, "paid");
+      return { duplicate: false };
+    }
     await orders.markPaid(
       tx,
       order,

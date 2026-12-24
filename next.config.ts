@@ -1,10 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental:
+    process.env.NODE_ENV === "development" &&
+    process.env.AEPISOD_STORYBOOK_DEMO === "1"
+      ? { serverActions: { bodySizeLimit: "6mb" } }
+      : {},
   devIndicators: false,
   poweredByHeader: false,
   logging: false,
-  serverExternalPackages: ["@electric-sql/pglite"],
+  serverExternalPackages: ["@electric-sql/pglite", "sharp"],
   outputFileTracingExcludes: { "/*": [".local/**/*"] },
   outputFileTracingIncludes: {
     "/*": ["src/server/supabase-prod-ca-2021.crt"],
@@ -35,6 +40,8 @@ const nextConfig: NextConfig = {
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
       ...[
+        "/product/storybook/:path*",
+        "/admin/:path*",
         "/product/:slug/start",
         "/result/:path*",
         "/share/:path*",

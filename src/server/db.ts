@@ -1,6 +1,7 @@
 import "server-only";
 import { PGlite } from "@electric-sql/pglite";
-import { launch } from "@/integrations/pricing";
+import { removeOrphans } from "../integrations/photos";
+import { launch } from "../integrations/pricing";
 import { Pool } from "pg";
 import { readFileSync } from "node:fs";
 import { readFile, mkdir } from "node:fs/promises";
@@ -146,6 +147,20 @@ export async function initializeDatabase(db: PGlite) {
       await tx.exec(
         await readFile("supabase/migrations/0003_checkout.sql", "utf8"),
       );
+    if (
+      !(
+        await tx.query(
+          "select 1 from information_schema.columns where table_schema='public' and table_name='offers' and column_name='manual_limit'",
+        )
+      ).rows.length
+    )
+      await tx.exec(
+        await readFile("supabase/migrations/0004_manual_delivery.sql", "utf8"),
+      );
+    if (process.env.AEPISOD_STORYBOOK_DEMO === "1")
+      await tx.exec(
+        await readFile("supabase/seed.storybook.local.sql", "utf8"),
+      );
     await tx.exec(
       (await readFile("supabase/seed.local.sql", "utf8")).replace(
         "__PRICE__",
@@ -157,24 +172,37 @@ export async function initializeDatabase(db: PGlite) {
   return db;
 }
 
+export async function cleanLocal(db: PGlite) {
+  assertLocal();
+  await db.transaction(async (tx) => {
+    await tx.query("select purge_expired()");
+    const { rows } = await tx.query<{ path: string }>("select path from files");
+    await removeOrphans(new Set(rows.map((row) => row.path)));
+  });
+}
+
 // Keep one embedded Postgres connection through dev hot reloads.
 export function getDb() {
   assertLocal();
   return (connections.aepisodDb ??= (async () => {
-    if (process.env.AEPISOD_E2E === "1") {
-      const key = process.env.AEPISOD_E2E_STORE;
-      return initializeDatabase(
-        new PGlite(
-          key && /^[0-9]+$/.test(key) ? ".local/e2e-" + key : undefined,
-        ),
-      );
-    }
-    await mkdir(".local/db", { recursive: true });
-    const db = await initializeDatabase(new PGlite(".local/db"));
-    setInterval(
-      () => void db.query("select purge_expired()").catch(() => {}),
-      60000,
-    ).unref();
+    const key = process.env.AEPISOD_E2E_STORE;
+    const directory =
+      process.env.AEPISOD_E2E === "1"
+        ? key && /^[0-9]+$/.test(key)
+          ? ".local/e2e-" + key
+          : undefined
+        : ".local/db";
+    if (directory) await mkdir(directory, { recursive: true });
+    const db = await initializeDatabase(new PGlite(directory));
+    await cleanLocal(db);
+    const timer = setInterval(() => {
+      if (db.closed) clearInterval(timer);
+      else
+        void cleanLocal(db).catch(() =>
+          console.error("로컬 보관 기한 정리 실패"),
+        );
+    }, 30000);
+    timer.unref();
     return db;
   })());
 }

@@ -11,6 +11,8 @@ test("운영 서버에 견본, 모의 판매와 결제가 노출되지 않음", 
 }) => {
   for (const path of [
     "/styles",
+    "/product/storybook",
+    "/admin/storybook",
     "/product/why",
     "/product/talent",
     "/product/together",
@@ -26,6 +28,9 @@ test("운영 서버에 견본, 모의 판매와 결제가 노출되지 않음", 
     expect(response?.status()).toBe(404);
     await expect(page.getByText(/모의 결제/)).toHaveCount(0);
   }
+  const photo = await request.get("/admin/storybook/photo");
+  expect(photo.status()).toBe(404);
+  expect((await photo.body()).length).toBe(0);
   const response = await request.post("/api/flow", {
     headers: { Origin: baseURL! },
     data: { action: "pay" },
@@ -216,6 +221,8 @@ test("정식 도메인의 방문만 기록하고 Next 화면 이동 뒤에는 �
     "/share/" + id,
     "/find",
     "/product/bedtime/start",
+    "/product/storybook",
+    "/admin/storybook",
   ]) {
     if (page.url() !== origin + "/") {
       requests.length = 0;
@@ -266,6 +273,8 @@ test("로컬, 미리보기와 닫힌 화면에는 태그가 없음", async ({
     ...[
       "/product",
       "/product/bedtime",
+      "/product/storybook",
+      "/admin/storybook",
       "/product/together/start",
       "/product/why",
       "/product/talent",

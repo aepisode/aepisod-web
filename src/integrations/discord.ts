@@ -1,4 +1,5 @@
 import "server-only";
+import { assertLocal } from "@/server/errors";
 import type { PaymentEvent } from "./payment";
 
 export type Receipt = {
@@ -84,4 +85,13 @@ export async function discord(content: string) {
   } catch {
     console.error("디스코드 결제 알림을 보내지 못했습니다.");
   }
+}
+
+// Local checkout must never consult the webhook URL. Keep only the latest
+// formatted message, without customer details, for the operator to check.
+const demo = globalThis as typeof globalThis & { lastDiscordPreview?: string };
+export function previewDiscord(content?: string) {
+  assertLocal();
+  if (content) demo.lastDiscordPreview = content;
+  return demo.lastDiscordPreview;
 }

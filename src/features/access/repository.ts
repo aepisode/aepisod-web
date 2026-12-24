@@ -16,7 +16,7 @@ export async function lockCreation(db: Session, id: string, hash: string) {
 export async function paidLinks(db: Session, email: string, only?: string) {
   const { rows } = await db.query<{ id: string; hash: string }>(
     `select c.id,c.owner_key_hash as hash from orders o join creations c on c.id=o.creation_id
- where o.status='paid' and o.email=$1 and c.purged_at is null and c.delete_after>now() and ($2::uuid is null or c.id=$2)`,
+ join offers f on f.id=o.offer_id where f.manual_limit is null and o.status='paid' and o.email=$1 and c.purged_at is null and c.delete_after>now() and ($2::uuid is null or c.id=$2)`,
     [email, only ?? null],
   );
   return rows;

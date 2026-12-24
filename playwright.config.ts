@@ -1,13 +1,17 @@
 import { defineConfig } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 const production = process.env.CHECK_BUILD === "1";
+if (!production)
+  process.env.TEST_STORYBOOK_TOKEN ??= randomBytes(32).toString("hex");
 const baseURL = production ? "http://127.0.0.1:3418" : "http://127.0.0.1:3417";
 if (production)
   process.env.TEST_HEALTH_TOKEN ??=
     Math.floor(Date.now() / 1000) + "." + randomBytes(32).toString("hex");
 export default defineConfig({
   testDir: "tests",
-  testMatch: production ? "**/production.spec.ts" : "**/flow.spec.ts",
+  testMatch: production
+    ? "**/production.spec.ts"
+    : ["**/flow.spec.ts", "**/storybook.spec.ts"],
   workers: 1,
   timeout: 60000,
   use: {
@@ -40,6 +44,10 @@ export default defineConfig({
         },
       ]
     : {
+        env: {
+          AEPISOD_STORYBOOK_DEMO: "1",
+          STORYBOOK_ADMIN_TOKEN: process.env.TEST_STORYBOOK_TOKEN!,
+        },
         command:
           "AEPISOD_E2E=1 AEPISOD_TEXT=partial AEPISOD_TEST_NOW=2026-12-24T12:00:00+09:00 AEPISOD_E2E_STORE=" +
           Date.now() +

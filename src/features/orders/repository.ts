@@ -57,7 +57,7 @@ export async function freeReady(tx: Session, id: string) {
 
 export async function insertOrder(
   tx: Session,
-  c: Creation,
+  c: Pick<Creation, "id" | "product_id" | "landing" | "source">,
   price: Offer,
   email: string,
   grobleId: string,
@@ -128,9 +128,16 @@ export async function insertCreation(
 export async function lockOrder(tx: Session, e: PaymentEvent) {
   const byRef = e.type === "paid";
   return (
-    await tx.query<Order & { owner_key_hash: string; expired: boolean }>(
-      `select o.*,c.owner_key_hash,c.delete_after<=now() or c.purged_at is not null as expired
- from creations c join orders o on o.creation_id=c.id where ${byRef ? "o.id=$1" : "o.groble_payment_id=$1"} for update of c,o`,
+    await tx.query<
+      Order & {
+        owner_key_hash: string;
+        expired: boolean;
+        manual_limit: number | null;
+        product_id: string;
+      }
+    >(
+      `select o.*,f.manual_limit,c.owner_key_hash,c.delete_after<=now() or c.purged_at is not null as expired
+ from creations c join orders o on o.creation_id=c.id join offers f on f.id=o.offer_id where ${byRef ? "o.id=$1" : "o.groble_payment_id=$1"} for update of c,o`,
       [byRef ? e.orderId : e.paymentId],
     )
   ).rows[0];
@@ -155,7 +162,7 @@ export async function markPaid(
   tx: Session,
   order: Order,
   paymentId: string,
-  method: string,
+  method: string | null,
   at: string,
 ) {
   await tx.query(
@@ -163,8 +170,42 @@ export async function markPaid(
     [order.id, paymentId, at],
   );
   await tx.query(
-    "update creations set delete_after=$3::timestamptz+interval '1 year',verification=$2,verified_at=now() where id=$1",
+    "update creations set delete_after=$3::timestamptz+interval '1 year',verification=$2,verified_at=case when $2::text is not null then now() end where id=$1",
     [order.creation_id, method, at],
+  );
+}
+export async function materialsReady(tx: Session, id: string) {
+  const { rows } = await tx.query(
+    `select 1 from creations c join files f on f.creation_id=c.id
+    where c.id=$1 and c.consented_at is not null and f.consent_version=c.consent_version and f.delete_after>now()
+    and c.answers @> '{"guardian":true,"collection":true,"overseas":true}'
+    and c.answers ?& array['story','name','age','family','memory','email'] group by c.id having count(*) between 1 and 5`,
+    [id],
+  );
+  return rows.length === 1;
+}
+export async function manualOffer(tx: Session, product: string) {
+  return (
+    await tx.query<Offer & { groble_product_id: string; manual_limit: number }>(
+      "select id,price_krw,groble_product_id,manual_limit from open_offers($1) where manual_limit is not null order by created_at desc limit 1",
+      [product],
+    )
+  ).rows[0];
+}
+export async function manualCount(tx: Session, product: string, lock: boolean) {
+  if (lock)
+    await tx.query("select pg_advisory_xact_lock(hashtext($1))", [product]);
+  return (
+    await tx.query<{ total: number }>(
+      "select count(*)::int total from orders where product_id=$1 and paid_at is not null",
+      [product],
+    )
+  ).rows[0].total;
+}
+export async function retainFiles(tx: Session, id: string) {
+  await tx.query(
+    "update files set delete_after=creations.delete_after from creations where creations.id=$1 and creation_id=creations.id",
+    [id],
   );
 }
 export async function refund(tx: Session, order: Order, total: number) {

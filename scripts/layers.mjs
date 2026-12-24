@@ -13,6 +13,7 @@ function layer(file) {
   if (
     file === "server/types" ||
     file === "products/types" ||
+    file === "products/storybook/product" ||
     file === "products/source" ||
     file === "products/story" ||
     file === "products/browser"
@@ -60,6 +61,7 @@ const allowed = {
 
 // Only named reads belong in server-rendered screens.
 const reads = {
+  storybook: ["storyHome", "adminQueue", "downloadPhoto"],
   health: ["databaseReady"],
   access: ["owner", "preview"],
 
@@ -102,7 +104,8 @@ export const layers = {
       const to = layer(target);
       if (
         to === "shared" ||
-        (from === "db" && target === "integrations/pricing")
+        (from === "db" &&
+          ["integrations/pricing", "integrations/photos"].includes(target))
       )
         return;
       if (!allowed[from]?.includes(to)) {
