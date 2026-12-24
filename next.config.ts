@@ -1,10 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  experimental: { serverActions: { bodySizeLimit: "4mb" } },
   devIndicators: false,
   poweredByHeader: false,
   logging: false,
-  serverExternalPackages: ["@electric-sql/pglite"],
+  serverExternalPackages: ["@electric-sql/pglite", "sharp"],
+  outputFileTracingExcludes: { "/*": [".local/**/*"] },
   outputFileTracingIncludes: {
     "/*": ["src/server/supabase-prod-ca-2021.crt"],
   },
@@ -34,9 +36,13 @@ const nextConfig: NextConfig = {
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
       },
       ...[
+        "/product/storybook/:path*",
+        "/admin/:path*",
         "/product/:slug/start",
         "/result/:path*",
         "/share/:path*",
+        "/return/:path*",
+        "/legal/:path*",
         "/api/:path*",
         "/find",
       ].map((source) => ({

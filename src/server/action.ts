@@ -1,22 +1,41 @@
 import "server-only";
 import { headers } from "next/headers";
 import { z } from "zod";
-import { trustedOrigin, productsOpen } from "./release";
+import { trustedOrigin, productsOpen, storyHost, localStory } from "./release";
 import { FlowError } from "./errors";
 
 export const email = z.email().max(254).toLowerCase();
 export const creation = z.strictObject({ id: z.uuid() });
 
-export async function action<T, R>(
+export function action<T, R>(
   schema: z.ZodType<T>,
   input: unknown,
   run: (data: T) => Promise<R>,
 ) {
+  return guarded(schema, input, run, false);
+}
+export function storyAction<T, R>(
+  schema: z.ZodType<T>,
+  input: unknown,
+  run: (data: T) => Promise<R>,
+) {
+  return guarded(schema, input, run, true);
+}
+async function guarded<T, R>(
+  schema: z.ZodType<T>,
+  input: unknown,
+  run: (data: T) => Promise<R>,
+  story: boolean,
+) {
   try {
     const request = await headers();
+    const host = request.get("host"),
+      origin = request.get("origin");
     if (
-      !productsOpen ||
-      !trustedOrigin(request.get("host"), request.get("origin"))
+      story
+        ? !storyHost(host) ||
+          origin !== (localStory() ? "http://" : "https://") + host
+        : !productsOpen || !trustedOrigin(host, origin)
     )
       throw new FlowError(403, "FORBIDDEN", "이 주소를 찾을 수 없어요.");
     const parsed = schema.safeParse(input);

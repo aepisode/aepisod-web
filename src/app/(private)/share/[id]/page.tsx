@@ -15,8 +15,11 @@ export default async function Share({ params }: PageProps<"/share/[id]">) {
   if (!data) notFound();
   return (
     <main className="page">
-      <h1 className="mb-6 text-heading">{data.title}</h1>
-      <Card portrait={data.portrait} title={data.body} />
+      <h1 className="mb-6 text-heading">우리 아이 이야기</h1>
+      <Card portrait={data.portrait} title={data.line} />
+      <a className="action mt-8" href={"/product/" + data.slug}>
+        우리 아이도 보기
+      </a>
     </main>
   );
 }

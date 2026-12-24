@@ -11,14 +11,31 @@ test("운영 서버에 견본, 모의 판매와 결제가 노출되지 않음", 
 }) => {
   for (const path of [
     "/styles",
+    "/product/storybook",
+    "/product/storybook/christmas",
+    "/product/storybook/newyear",
+    "/admin/storybook",
+    "/product/why",
+    "/product/talent",
+    "/product/together",
+    "/product/why/shy",
+    "/product/why/start",
+    "/return/why",
+    "/legal/terms",
     "/find",
     "/product/little-mountain",
     "/product/little-mountain/start",
   ]) {
     const response = await page.goto(path);
-    expect(response?.status()).toBe(404);
+    if (path.startsWith("/product/storybook")) {
+      expect(response?.status()).toBe(200);
+      await expect(page.getByText("아직 신청을 받지 않아요.")).toBeVisible();
+    } else expect(response?.status()).toBe(404);
     await expect(page.getByText(/모의 결제/)).toHaveCount(0);
   }
+  const photo = await request.get("/admin/storybook/photo");
+  expect(photo.status()).toBe(404);
+  expect((await photo.body()).length).toBe(0);
   const response = await request.post("/api/flow", {
     headers: { Origin: baseURL! },
     data: { action: "pay" },
@@ -135,7 +152,7 @@ for (const width of [320, 375, 1280])
       }),
     ).toBe(true);
     await page.screenshot({
-      path: "docs/verification/" + width + "/ready.png",
+      path: ".local/screenshots/" + width + "/ready.png",
     });
   });
 
@@ -209,6 +226,10 @@ test("정식 도메인의 방문만 기록하고 Next 화면 이동 뒤에는 �
     "/share/" + id,
     "/find",
     "/product/bedtime/start",
+    "/product/storybook",
+    "/product/storybook/christmas",
+    "/product/storybook/newyear",
+    "/admin/storybook",
   ]) {
     if (page.url() !== origin + "/") {
       requests.length = 0;
@@ -222,7 +243,13 @@ test("정식 도메인의 방문만 기록하고 Next 화면 이동 뒤에는 �
       app.next.router.push(path);
     }, path);
     await expect(page).toHaveURL(origin + path);
-    await expect(page.getByText("이 페이지를 찾을 수 없어요")).toBeVisible();
+    await expect(
+      page.getByText(
+        path.startsWith("/product/storybook")
+          ? "아직 신청을 받지 않아요."
+          : "이 페이지를 찾을 수 없어요",
+      ),
+    ).toBeVisible();
     expect(
       await page.evaluate(() => "clarity" in window || "dataLayer" in window),
     ).toBe(false);
@@ -259,6 +286,14 @@ test("로컬, 미리보기와 닫힌 화면에는 태그가 없음", async ({
     ...[
       "/product",
       "/product/bedtime",
+      "/product/storybook",
+      "/product/storybook/christmas",
+      "/product/storybook/newyear",
+      "/admin/storybook",
+      "/product/together/start",
+      "/product/why",
+      "/product/talent",
+      "/return/talent",
       "/product/little-mountain/together",
       "/product/bedtime/start",
       "/result/" + randomUUID(),
@@ -268,7 +303,10 @@ test("로컬, 미리보기와 닫힌 화면에는 태그가 없음", async ({
     ].map((path) => origin + path),
   ]) {
     const response = await page.goto(url);
-    if (url.startsWith(origin)) expect(response?.status()).toBe(404);
+    if (url.startsWith(origin))
+      expect(response?.status()).toBe(
+        url.startsWith(origin + "/product/storybook") ? 200 : 404,
+      );
     await page.waitForLoadState("networkidle");
     expect(requests).toEqual([]);
   }

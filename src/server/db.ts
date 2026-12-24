@@ -1,5 +1,7 @@
 import "server-only";
 import { PGlite } from "@electric-sql/pglite";
+import { removeOrphans } from "../integrations/photos";
+import { launch } from "../integrations/pricing";
 import { Pool } from "pg";
 import { readFileSync } from "node:fs";
 import { readFile, mkdir } from "node:fs/promises";
@@ -135,19 +137,98 @@ export async function initializeDatabase(db: PGlite) {
       await tx.exec(
         await readFile("supabase/migrations/0002_app_server.sql", "utf8"),
       );
-    await tx.exec(await readFile("supabase/seed.local.sql", "utf8"));
-    await tx.exec("set role app_server");
+    if (
+      !(
+        await tx.query(
+          "select 1 where to_regclass('public.funnel') is not null",
+        )
+      ).rows.length
+    )
+      await tx.exec(
+        await readFile("supabase/migrations/0003_checkout.sql", "utf8"),
+      );
+    if (
+      !(
+        await tx.query(
+          "select 1 from information_schema.columns where table_schema='public' and table_name='offers' and column_name='manual_limit'",
+        )
+      ).rows.length
+    )
+      await tx.exec(
+        await readFile("supabase/migrations/0004_manual_delivery.sql", "utf8"),
+      );
+    if (
+      !(
+        await tx.query(
+          "select 1 from information_schema.columns where table_schema='public' and table_name='creations' and column_name='consent_sms'",
+        )
+      ).rows.length
+    )
+      await tx.exec(
+        await readFile(
+          "supabase/migrations/0005_storybook_seasons.sql",
+          "utf8",
+        ),
+      );
+    if (
+      !(
+        await tx.query(
+          "select 1 where to_regclass('public.storybook_photos') is not null",
+        )
+      ).rows.length
+    )
+      await tx.exec(
+        await readFile(
+          "supabase/migrations/0006_storybook_storage.sql",
+          "utf8",
+        ),
+      );
+    if (process.env.AEPISOD_STORYBOOK_DEMO === "1")
+      await tx.exec(
+        await readFile("supabase/seed.storybook.local.sql", "utf8"),
+      );
+    await tx.exec(
+      (await readFile("supabase/seed.local.sql", "utf8")).replace(
+        "__PRICE__",
+        String(launch.price),
+      ),
+    );
+    await tx.exec("set role app_server; select purge_expired()");
   });
   return db;
+}
+
+export async function cleanLocal(db: PGlite) {
+  assertLocal();
+  await db.transaction(async (tx) => {
+    await tx.query("select purge_expired()");
+    const { rows } = await tx.query<{ path: string }>("select path from files");
+    await removeOrphans(new Set(rows.map((row) => row.path)));
+  });
 }
 
 // Keep one embedded Postgres connection through dev hot reloads.
 export function getDb() {
   assertLocal();
   return (connections.aepisodDb ??= (async () => {
-    if (process.env.AEPISOD_E2E === "1")
-      return initializeDatabase(new PGlite());
-    await mkdir(".local/db", { recursive: true });
-    return initializeDatabase(new PGlite(".local/db"));
+    const key = process.env.AEPISOD_E2E_STORE;
+    const directory =
+      process.env.AEPISOD_E2E === "1"
+        ? key && /^[0-9]+$/.test(key)
+          ? ".local/e2e-" + key
+          : undefined
+        : ".local/db";
+    if (directory) await mkdir(directory, { recursive: true });
+    const db = await initializeDatabase(new PGlite(directory));
+    await cleanLocal(db);
+    const timer = setInterval(() => {
+      if (db.closed) clearInterval(timer);
+      else
+        void cleanLocal(db).catch(() =>
+          console.error("로컬 보관 기한 정리 실패"),
+        );
+    }, 30000);
+    timer.unref();
+    return db;
   })());
 }

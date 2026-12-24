@@ -1,5 +1,5 @@
 @import "tailwindcss";
-@import "pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css";
+@import "pretendard/dist/web/variable/pretendardvariable.css";
 @source not "../../.claude";
 @source not "../../docs";
 
@@ -28,6 +28,10 @@
   /* 3. 상태 */
   --color-danger: #c0392b;
 
+  --text-progress: 4rem;
+  --text-progress--line-height: 1.1;
+  --text-progress--letter-spacing: -0.03em;
+  --text-progress--font-weight: 600;
   --text-display: 1.75rem;
   --text-display--line-height: 1.35;
   --text-display--letter-spacing: -0.02em;
@@ -122,8 +126,18 @@
   }
 }
 
-/* 짧은 화면에서도 가격과 예시를 먼저 읽을 수 있게 그림 높이만 줄인다. */
+/* 짧은 화면에서도 그림과 시작 버튼이 함께 보이도록 조정한다. */
 @media (max-height: 700px) {
+  .sales { @apply pt-4; }
+  .sales .preview, .sales .start { @apply mt-3; }
   .preview .bg-tint { @apply h-32; }
-  .preview img { @apply size-40; }
+  .preview .bg-tint > div { @apply max-w-40; }
 }
+summary {cursor:pointer}
+@layer components {
+ .choice { @apply flex min-h-14 cursor-pointer items-center justify-between gap-2 rounded-control bg-surface px-4 py-3 font-medium transition duration-150 has-checked:bg-tint has-checked:inset-ring-2 has-checked:inset-ring-primary has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-primary; }
+ .choice input, input[type=checkbox] { @apply size-5 shrink-0 accent-primary; }
+ @media (prefers-reduced-motion:no-preference){.choice:active{scale:.98}}
+}
+
+h1[tabindex="-1"]:focus {outline:none}

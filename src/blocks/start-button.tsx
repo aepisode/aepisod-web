@@ -4,7 +4,13 @@ import { useHydrated } from "./use-hydrated";
 
 // Clarity records anchor hrefs on the sales page, including the query.
 // Keep the destination out of the recorded DOM and leave the document.
-export function StartButton({ begin }: { begin: string }) {
+export function StartButton({
+  begin,
+  label,
+}: {
+  begin: string;
+  label: string;
+}) {
   const ready = useHydrated();
   return (
     <button
@@ -13,7 +19,7 @@ export function StartButton({ begin }: { begin: string }) {
       className="action"
       onClick={() => location.assign(begin)}
     >
-      무료로 시작하기
+      {label}
     </button>
   );
 }

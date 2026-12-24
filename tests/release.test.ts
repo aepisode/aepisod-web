@@ -39,7 +39,7 @@ test("운영 출처와 개발 출처를 구분하고 운영 모의 결제는 DB 
     false,
   );
   assert.equal(trustedOrigin("localhost:3000", "http://localhost:3000"), false);
-  await assert.rejects(pay("", "", "", ""), { code: "NOT_FOUND" });
+  await assert.rejects(pay("", "", "", 0), { code: "NOT_FOUND" });
   env.NODE_ENV = "development";
   assert.equal(trustedOrigin("127.0.0.1:3417", "http://127.0.0.1:3417"), true);
   assert.equal(trustedOrigin("localhost:3000", "http://localhost:3001"), false);
@@ -73,17 +73,12 @@ test("만료된 DB 확인 키는 이전 배포에서도 거절", async () => {
 });
 
 test("실제로 등록된 정식 상품과 소개 주소만 방문 측정 허용", () => {
-  for (const path of [
-    "/",
-    "/product",
-    "/product/bedtime",
-    "/product/little-mountain/together",
-  ])
+  for (const path of ["/", "/product", "/product/talent", "/product/why/shy"])
     assert.equal(measurable(path), true);
   for (const path of [
-    "/product/bedtime/start",
+    "/product/talent/start",
     "/product/unknown",
-    "/product/bedtime/unknown",
+    "/product/talent/unknown",
     "/product/mountain",
     "/result/123",
     "/share/123",

@@ -30,11 +30,12 @@ function prepare(host: string) {
   const url = `postgresql://${poolUser}:${password}@${host}:6543/postgres`;
   if (poolAddress(url).hostname !== host) throw new Error();
   const sql = `alter role app_server login password '${verifier(password)}';`;
-  const lock = ".env.local.lock";
+  const file = process.env.NODE_ENV === "test" ? ".env.test" : ".env.local";
+  const lock = file + ".lock";
   const lockFd = openSync(lock, "wx", 0o600);
   try {
     const fd = openSync(
-      ".env.local",
+      file,
       constants.O_CREAT |
         constants.O_RDWR |
         constants.O_APPEND |

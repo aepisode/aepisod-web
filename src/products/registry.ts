@@ -1,9 +1,9 @@
-import { product as letter } from "./sun-letter/product";
-import { product as mountain } from "./little-mountain/product";
+import { product as why } from "./why/product";
+import { product as talent } from "./talent/product";
+import { product as together } from "./together/product";
+import { validAnswers } from "./story";
 import type { Product } from "./types";
-
-// Server-only catalog. Client components receive only explicitly selected fields.
-export const products: Product[] = [mountain, letter];
+export const products: Product[] = [why, talent, together];
 export const getProduct = (id: string) => products.find((p) => p.id === id);
 export const bySlug = (slug: string) =>
   products.find((p) => p.slug === slug || p.aliases?.includes(slug));
@@ -28,11 +28,13 @@ export function validateRegistry(items: Product[] = products) {
       !p.questions.length ||
       new Set(p.questions.map((q) => q.id)).size !== p.questions.length ||
       p.questions.some(
-        (q) => !valid.test(q.id) || (q.type === "choice" && !q.options.length),
+        (q) =>
+          !/^[a-z][a-zA-Z]*$/.test(q.id) ||
+          (q.type === "choice" && !q.options?.length && !q.choices),
       )
     )
       throw new Error("Invalid questions");
-    if (p.steps.free === p.steps.paid || !p.checkCopy(JSON.stringify(p)))
+    if (!validAnswers(p, p.sample) || !p.compose(p.sample).chapters.length)
       throw new Error("Invalid steps or copy");
   }
 }

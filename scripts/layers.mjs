@@ -13,7 +13,10 @@ function layer(file) {
   if (
     file === "server/types" ||
     file === "products/types" ||
-    file === "products/source"
+    file === "products/storybook/product" ||
+    file === "products/source" ||
+    file === "products/story" ||
+    file === "products/browser"
   )
     return "shared";
   if (file === "server/db") return "db";
@@ -25,9 +28,18 @@ function layer(file) {
 // Local dependencies only. Client entries have a smaller allowlist than server screens.
 const allowed = {
   client: ["screen", "actions"],
-  screen: ["screen", "release", "actions", "service", "errors", "products"],
+  screen: [
+    "editorial",
+    "screen",
+    "release",
+    "actions",
+    "service",
+    "errors",
+    "products",
+  ],
   actions: ["action", "errors", "service"],
   service: [
+    "editorial",
     "service",
     "repository",
     "db",
@@ -36,21 +48,31 @@ const allowed = {
     "products",
   ],
   repository: ["db", "integrations"],
-  integrations: ["errors", "integrations"],
+  integrations: ["errors", "integrations", "products"],
   products: ["products"],
   db: ["errors"],
   action: ["errors", "release"],
-  release: [],
+  release: ["editorial", "integrations"],
+  editorial: [],
   errors: [],
   shared: [],
+  catalog: ["products"],
 };
 
 // Only named reads belong in server-rendered screens.
 const reads = {
+  storybook: [
+    "storyContext",
+    "returned",
+    "seasonRoute",
+    "storyHome",
+    "adminQueue",
+    "downloadPhoto",
+  ],
   health: ["databaseReady"],
   access: ["owner", "preview"],
-  answers: ["draft"],
-  orders: ["available", "saleInfo"],
+
+  orders: ["available", "saleInfo", "returnToOrder"],
   results: ["result"],
   sharing: ["shared"],
 };
@@ -60,7 +82,11 @@ export const layers = {
     const file = relative(context.filename);
     const body = context.sourceCode.ast.body;
     const role = layer(file);
-    const from = body[0]?.directive === "use client" ? "client" : role;
+    const from = ["products/story", "products/browser"].includes(file)
+      ? "catalog"
+      : body[0]?.directive === "use client"
+        ? "client"
+        : role;
     const sqlAllowed = ["repository", "db"].includes(role);
     const fail = (node, message) => context.report({ node, message });
 
@@ -83,7 +109,12 @@ export const layers = {
           : path.resolve(path.dirname(context.filename), name),
       );
       const to = layer(target);
-      if (to === "shared") return;
+      if (
+        to === "shared" ||
+        (from === "db" &&
+          ["integrations/pricing", "integrations/photos"].includes(target))
+      )
+        return;
       if (!allowed[from]?.includes(to)) {
         fail(node, from + " → " + to + " 호출은 허용하지 않습니다.");
         return;
@@ -91,9 +122,14 @@ export const layers = {
       if (from === "screen" && to === "service") {
         const feature = target.split("/")[1];
         const names =
-          file === "app/api/webhooks/groble/route" && feature === "orders"
-            ? ["receiveGroble"]
-            : reads[feature];
+          file === "app/api/storybook/orders/[[...parts]]/route" &&
+          feature === "storybook"
+            ? ["workerRequest"]
+            : file === "app/api/webhooks/groble/route" && feature === "results"
+              ? ["runPending"]
+              : file === "app/api/webhooks/groble/route" && feature === "orders"
+                ? ["receiveGroble"]
+                : reads[feature];
         if (
           node.type !== "ImportDeclaration" ||
           !node.specifiers.every((spec) => names?.includes(spec.imported?.name))

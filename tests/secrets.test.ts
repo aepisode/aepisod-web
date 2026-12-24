@@ -44,11 +44,13 @@ test("NEXT_PUBLIC과 브라우저 빌드의 이름·값 노출을 각각 거부"
     assert(!(stdout + stderr).includes(secret));
     return status;
   };
-  const env = join(cwd, ".env.local");
+  const env = join(cwd, ".env.test");
   const js = join(cwd, ".next/static/chunk.js");
   const rsc = join(cwd, ".next/server/app/index.rsc");
   assert.equal(build(), 0);
   writeFileSync(env, "NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY=" + secret);
+  assert.equal(build(), 1);
+  writeFileSync(env, "NEXT_PUBLIC_DISCORD_PAYMENT_WEBHOOK_URL=" + secret);
   assert.equal(build(), 1);
   writeFileSync(env, "");
   writeFileSync(js, "process.env.AEPISOD_DATABASE_URL");
@@ -63,7 +65,7 @@ test("NEXT_PUBLIC과 브라우저 빌드의 이름·값 노출을 각각 거부"
 test("비밀번호 준비는 검증값 SQL만 출력하고 기존 설정을 덮어쓰지 않음", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "db-prepare-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
-  const file = join(cwd, ".env.local");
+  const file = join(cwd, ".env.test");
   writeFileSync(file, "KEEP=1", { mode: 0o644 });
   const prepare = () =>
     spawnSync(

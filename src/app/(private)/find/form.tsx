@@ -24,7 +24,7 @@ export default function Find() {
           try {
             await unwrap(find({ email }));
             setStatus(
-              "결제 내역이 있으면 로컬 메일함에 링크가 생겨요. 원래 결과 화면을 새로 열어 확인해 주세요.",
+              "적어 주신 이메일로 산 이야기가 있으면 링크를 보내 드려요.",
             );
           } catch (e) {
             setStatus((e as Error).message);
@@ -42,7 +42,7 @@ export default function Find() {
           />
         </label>
         <button className="action mt-6" disabled={!email.trim()}>
-          로컬 메일로 받기
+          링크 받기
         </button>
         <p role="status" className="mt-4">
           {status}

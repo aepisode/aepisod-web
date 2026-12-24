@@ -2,11 +2,18 @@ import "server-only";
 import { getProduct } from "@/products/registry";
 import { transaction, type Session } from "@/server/db";
 import { FlowError, missing, uuid } from "@/server/errors";
-import { lockCreation, paidLinks } from "./repository";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
-import { z } from "zod";
+import {
+  lockCreation,
+  paidLinks,
+  granted,
+  issueLink,
+  redeemLink,
+  hasLink,
+} from "./repository";
+import { createHash, randomBytes } from "node:crypto";
+
 import { cookies } from "next/headers";
-import { LocalEmailAdapter } from "@/integrations/email";
+import { mailer, localMessages } from "@/integrations/email";
 
 const secret = () => randomBytes(32).toString("hex");
 const digest = (key: string) => createHash("sha256").update(key).digest("hex");
@@ -18,22 +25,15 @@ const cookieOptions = {
   maxAge: 30 * 86400,
 };
 
-type Grant = { id: string; hash: string; until: number };
-const local = globalThis as typeof globalThis & {
-  mail?: LocalEmailAdapter;
-  links?: Map<string, Grant>;
-  grants?: Map<string, Grant>;
-};
-const outbox = (local.mail ??= new LocalEmailAdapter());
-const links = (local.links ??= new Map<string, Grant>());
-const grants = (local.grants ??= new Map<string, Grant>());
-
 export async function owner(id?: string) {
   const jar = await cookies();
   const key = jar.get("ae-owner")?.value;
-  if (id) {
-    const grant = grants.get(digest(jar.get("ae-access-" + id)?.value ?? ""));
-    if (grant && grant.id === id && grant.until > Date.now()) return grant.hash;
+  const grant = id && jar.get("ae-access-" + id)?.value;
+  if (id && grant) {
+    const hash = await transaction((tx) =>
+      granted(tx, uuid(id), digest(grant)),
+    );
+    if (hash) return hash;
   }
   return key ? digest(key) : "";
 }
@@ -41,15 +41,10 @@ export async function owner(id?: string) {
 export async function beginSession() {
   const jar = await cookies();
   const key = jar.get("ae-owner")?.value;
-  const visitor = jar.get("ae-visitor")?.value;
+
   jar.set(
     "ae-owner",
     key && /^[a-f0-9]{64}$/.test(key) ? key : secret(),
-    cookieOptions,
-  );
-  jar.set(
-    "ae-visitor",
-    z.uuid().safeParse(visitor).data ?? randomUUID(),
     cookieOptions,
   );
 }
@@ -70,38 +65,47 @@ export async function owned(tx: Session, id: string, hash: string) {
   return { c, p };
 }
 
-export async function sendLinks(email: string, only?: string) {
+export async function sendLinks(
+  email: string,
+  only?: string,
+  complete = false,
+) {
   const rows = await transaction((tx) => paidLinks(tx, email, only));
-  for (const { id, hash } of rows) {
+  for (const { id } of rows) {
     const token = secret();
-    links.set(digest(token), { id, hash, until: Date.now() + 15 * 60000 });
-    await outbox.send({
+    await transaction((tx) => issueLink(tx, id, digest(token)));
+    await mailer.send({
       to: email,
-      subject: "애피소드 결과 다시 열기",
-      body: "/find#" + token,
+      subject: complete
+        ? "주문하신 이야기가 완성됐어요"
+        : "애피소드 결과 다시 열기",
+      body:
+        "아래 버튼으로 다시 볼 수 있어요. 이 링크는 다른 사람에게 보내지 마세요.\n/find#" +
+        token +
+        "\n환불·문의 안내 /legal/refund",
     });
   }
 }
 
 // Only the already authenticated owner can preview the local email.
-export function preview(id: string, hash: string) {
-  return outbox.outbox.findLast((m) => {
-    const link = links.get(digest(m.body.slice("/find#".length)));
-    return (
-      link && link.id === id && link.hash === hash && link.until > Date.now()
-    );
-  })?.body;
+export async function preview(id: string, hash: string) {
+  if (process.env.NODE_ENV === "production") return;
+  const messages = localMessages();
+  return transaction(async (tx) => {
+    for (const message of messages) {
+      const link = message.body.split("\n")[1];
+      if (await hasLink(tx, id, hash, digest(link.slice("/find#".length))))
+        return link;
+    }
+  });
 }
 export async function redeem(token: string) {
-  const link = links.get(digest(token));
-  links.delete(digest(token));
-  if (!link || link.until <= Date.now())
-    throw new FlowError(410, "EXPIRED", "링크가 만료됐어요. 다시 받아 주세요.");
   const key = secret();
-  grants.set(digest(key), {
-    ...link,
-    until: Date.now() + cookieOptions.maxAge * 1000,
-  });
-  (await cookies()).set("ae-access-" + link.id, key, cookieOptions);
-  return { id: link.id };
+  const id = await transaction((tx) =>
+    redeemLink(tx, digest(token), digest(key)),
+  );
+  if (!id)
+    throw new FlowError(410, "EXPIRED", "링크가 만료됐어요. 다시 받아 주세요.");
+  (await cookies()).set("ae-access-" + id, key, cookieOptions);
+  return { id };
 }

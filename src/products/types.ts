@@ -1,37 +1,92 @@
-export type Block = {
-  type: "text" | "card";
-  publicCard?: boolean;
-  title: string;
-  body: string;
+export type Answers = {
+  name: string;
+  guardian: string;
+  character: string;
+  timeKnown: boolean;
+  sajuRuleVersion: string;
+  concern?: string;
+  situation?: string;
+  moment?: string;
+  parentCharacter?: string;
+  plays?: string[];
+  flow?: string;
+  talents?: string[];
 };
-export type Question = { id: string; title: string; description?: string } & (
-  { type: "name" | "birth" } | { type: "choice"; options: string[] }
-);
+export type Option = { id: string; label: string };
+export type Question = {
+  id: keyof Answers;
+  title: string;
+  help?: string;
+  placeholder?: string;
+  type: "name" | "birth" | "time" | "choice";
+  options?: Option[];
+  pick?: number;
+  choices?: Record<string, Option[]>;
+  depends?: keyof Answers;
+};
 export type Portrait = {
-  tint: "sky" | "mint" | "butter" | "apricot" | "pink" | "lilac";
-  character: "mountain" | "sun" | "drop";
+  tint: string;
+  character: string;
+  parentCharacter?: string;
   name: string;
 };
-export type Product = Portrait & {
+export type CardData = { portrait: Portrait; line: string };
+export type PromiseLine = {
+  n: number;
+  id: string;
+  title: string;
+  line: string;
+};
+export type Block =
+  | { type: "paragraph" | "subheading"; text: string }
+  | { type: "action"; text: string; label: string }
+  | { type: "list" | "steps"; items: string[] }
+  | { type: "table"; head: string[]; rows: string[][] }
+  | { type: "share" | "letter" | "card" | "dialogue"; lines: string[] };
+export type Chapter = Omit<PromiseLine, "line"> & { blocks: Block[] };
+export type Story = CardData & {
+  sections: { heading?: string; paragraphs: string[] }[];
+  signs: string[];
+  chapters: PromiseLine[];
+  heading: string;
+  unlock: string;
+  basis: string;
+};
+export type Product = {
+  grobleId: string;
   id: string;
   slug: string;
   version: string;
-  fixture: boolean;
   aliases?: string[];
+  name: string;
   questions: Question[];
   landings: Record<
     string,
-    { title: string; description: string; canonical?: boolean }
+    {
+      title: string;
+      description: string;
+      canonical?: boolean;
+      defaults?: Partial<Answers>;
+    }
   >;
-  sample: { title: string; body: string };
-  layout: "reading";
-  steps: { free: string; paid: string };
-  paidTitles: string[];
-  // Public card has no access to answers, email, or owner-only text.
-  shareCard: Block & { type: "card" };
-  generate: (
-    answers: Record<string, string>,
-    access: "free" | "paid",
-  ) => Promise<Block[]>;
-  checkCopy: (text: string) => boolean;
+  sales: {
+    startCta: string;
+    benefitTitle: string;
+    benefits: { title: string; description: string }[];
+    unlockCta: string;
+  };
+  sample: Answers;
+  compose: (a: Answers) => Story;
+};
+export type Source = {
+  product: string;
+  landing: string;
+  source: Record<string, string>;
+};
+export type ConsentCopy = {
+  instructions: string;
+  items: { title: string; body: string }[];
+  notice: string;
+  image: string;
+  version: string;
 };

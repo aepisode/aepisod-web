@@ -1,87 +1,133 @@
-"use client";
-import { useState } from "react";
-import { calculateFourPillars } from "manseryeok";
-
-// Only the computed eight characters leave this component.
+import { age, solar, type Calendar } from "./calendar";
+export type Birthday = { calendar: Calendar; value: string };
+export const empty: Birthday = { calendar: "양력", value: "" };
+export function birthError(b: Birthday, parent: boolean) {
+  const date = solar(b.value, b.calendar);
+  if (!date) return "달력에 없는 날이에요. 양력, 음력을 확인해 주세요";
+  const years = age(date);
+  if (years < 0) return "오늘보다 뒤의 날짜는 입력할 수 없어요.";
+  if (parent && years < 14) return "만 14세 이상인 보호자만 입력할 수 있어요.";
+  return "";
+}
 export function Birth({
-  saved,
-  onChange,
+  value: b,
+  change,
+  error,
 }: {
-  saved?: string;
-  onChange: (value: string) => void;
+  value: Birthday;
+  change: (b: Birthday) => void;
+  error: string;
 }) {
-  const [date, setDate] = useState("");
-  const [time, setTime] = useState("");
-  const [unknown, setUnknown] = useState(true);
-  const [changed, setChanged] = useState(false);
-  const today = new Date();
-  const max = new Date(today.getTime() - today.getTimezoneOffset() * 60000)
-    .toISOString()
-    .slice(0, 10);
-  function update(dayValue: string, clock: string, skip: boolean) {
-    setChanged(true);
-    setDate(dayValue);
-    setTime(clock);
-    setUnknown(skip);
-    if (
-      !dayValue ||
-      dayValue < "1901-01-01" ||
-      dayValue > max ||
-      (!skip && !clock)
-    )
-      return onChange("");
-    const [year, month, day] = dayValue.split("-").map(Number);
-    const [hour, minute] = (skip ? "12:00" : clock).split(":").map(Number);
-    try {
-      const p = calculateFourPillars({ year, month, day, hour, minute });
-      onChange(p.yearHanja + p.monthHanja + p.dayHanja + p.hourHanja);
-    } catch {
-      onChange("");
-    }
-  }
   return (
     <>
-      {saved && !changed && (
-        <p className="mb-4 text-label">
-          저장한 값으로 계속하거나 생일을 다시 입력해 주세요.
-        </p>
-      )}
-      <label className="block text-label">
-        양력 생일
+      <fieldset className="flex gap-2">
+        <legend className="sr-only">달력</legend>
+        {(["양력", "음력", "윤달 음력"] as const).map((calendar) => (
+          <label key={calendar} className="choice flex-1 justify-center">
+            <input
+              className="sr-only"
+              name="calendar"
+              type="radio"
+              checked={b.calendar === calendar}
+              onChange={() => change({ ...b, calendar })}
+            />
+            {calendar}
+          </label>
+        ))}
+      </fieldset>
+      <label className="mt-5 block">
+        {b.calendar} 생일
         <input
-          className="field mt-2"
-          type="date"
-          min="1901-01-01"
-          max={max}
-          value={date}
-          onChange={(e) => update(e.target.value, time, unknown)}
+          value={b.value}
+          onChange={(e) =>
+            change({
+              ...b,
+              value: e.target.value.replace(/\D/g, "").slice(0, 8),
+            })
+          }
+          autoComplete="off"
+          inputMode="numeric"
+          className="field mt-2 tabular-nums"
+          aria-invalid={!!error}
+          aria-describedby="birth-help error"
+          placeholder="예: 20200401"
         />
       </label>
-      {date && (date > max || date < "1901-01-01") && (
-        <p className="error" role="alert">
-          1901년부터 오늘까지의 날짜를 입력해 주세요.
-        </p>
-      )}
-      <label className="mt-3 flex min-h-14 items-center gap-3">
-        <input
-          type="checkbox"
-          className="size-5 accent-primary"
-          checked={unknown}
-          onChange={(e) => update(date, time, e.target.checked)}
-        />
-        태어난 시간을 몰라요
-      </label>
-      {!unknown && (
-        <label className="block text-label">
-          태어난 시간
+      <p className="mt-2 text-label text-ink-sub" id="birth-help">
+        연도 네 자리, 월과 일은 두 자리씩 적어 주세요. 한국 시각으로 적어
+        주세요.
+      </p>
+    </>
+  );
+}
+export type Time = { mode: string; clock: string; slot: string };
+export const unknown: Time = { mode: "", clock: "", slot: "" };
+export function minutes(time: Time) {
+  if (time.mode === "대략 알아요") return Number(time.slot);
+  if (time.mode === "정확히 알아요") {
+    const [h, m] = time.clock.split(":").map(Number);
+    return h * 60 + m;
+  }
+}
+function display(m: number) {
+  return (
+    String(Math.floor(m / 60) % 24).padStart(2, "0") +
+    ":" +
+    String(m % 60).padStart(2, "0")
+  );
+}
+export function BirthTime({
+  value,
+  change,
+}: {
+  value: Time;
+  change: (v: Time) => void;
+}) {
+  return (
+    <div className="space-y-3">
+      {["정확히 알아요", "대략 알아요", "태어난 시간을 몰라요"].map((mode) => (
+        <label className="choice" key={mode}>
+          {mode}
           <input
+            type="radio"
+            name="mode"
+            checked={value.mode === mode}
+            onChange={() => change({ ...value, mode })}
+          />
+        </label>
+      ))}
+      {value.mode === "정확히 알아요" && (
+        <label className="block">
+          태어난 시간 (한국 시각)
+          <input
+            autoComplete="off"
             className="field mt-2"
             type="time"
-            value={time}
-            onChange={(e) => update(date, e.target.value, false)}
+            value={value.clock}
+            onChange={(e) => change({ ...value, clock: e.target.value })}
           />
         </label>
       )}
-    </>
+      {value.mode === "대략 알아요" && (
+        <label className="block">
+          시간대 (한국 시각)
+          <select
+            className="field mt-2"
+            value={value.slot}
+            onChange={(e) => change({ ...value, slot: e.target.value })}
+          >
+            <option value="">두 시간 범위를 골라 주세요</option>
+            {Array.from({ length: 12 }, (_, i) => {
+              const t = i * 120 + 30;
+              return (
+                <option key={i} value={t}>
+                  {display(t + 1380)} ~ {display(t + 59)}
+                </option>
+              );
+            })}
+          </select>
+        </label>
+      )}
+    </div>
   );
 }

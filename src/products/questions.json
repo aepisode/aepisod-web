@@ -1,0 +1,21 @@
+{
+"guardian":{"title":"{아이}가 뭐라고 불러요?","help":"결과 글에서 이 이름으로 불러 드려요","options":[{"id":"mom","label":"엄마"},{"id":"dad","label":"아빠"},{"id":"grandma","label":"할머니"},{"id":"grandpa","label":"할아버지"}]},
+"nickname":{"title":"아이의 이름은 무엇인가요?","help":"본명 대신 별명을 적어도 돼요.","placeholder":"예: 도윤"},
+"childBirthday":{"title":"{아이}는 언제 태어났어요?","help":"생일은 이 휴대폰 안에서만 여덟 글자로 바꾸고, 저장하지 않아요"},
+"childTime":{"title":"태어난 시간도 알고 있나요?","help":"몰라도 괜찮아요. 여섯 글자로 볼게요"},
+"parentBirthday":{"title":"{보호자}는 언제 태어났어요?","help":"{보호자} 생일도 휴대폰 안에서만 쓰고 저장하지 않아요"},
+"parentTime":{"title":"{보호자}가 태어난 시간도 알고 있나요?","help":"몰라도 괜찮아요"},
+"why":{
+ "concern":{"title":"요즘 제일 마음에 걸리는 건 뭐예요?","options":[{"id":"stubborn","label":"고집과 떼쓰기"},{"id":"shy","label":"낯가림"},{"id":"slow","label":"느린 준비"},{"id":"sibling","label":"형제 다툼"},{"id":"newclass","label":"입학과 새 반"}]},
+ "situation":{"title":"언제 제일 그래요?","options":{
+  "stubborn":[{"id":"leaving","label":"나갈 준비할 때"},{"id":"meal","label":"밥 먹을 때"},{"id":"endplay","label":"놀이를 끝낼 때"},{"id":"buying","label":"사 달라고 할 때"}],
+  "shy":[{"id":"playground","label":"놀이터에서 모르는 아이가 다가올 때"},{"id":"group","label":"여럿이 노는 데 들어갈 때"},{"id":"relatives","label":"친척 집에 갔을 때"},{"id":"greeting","label":"어른에게 인사할 때"}],
+  "slow":[{"id":"wakeup","label":"아침에 일어날 때"},{"id":"dressing","label":"옷 입을 때"},{"id":"eating","label":"밥 먹을 때"},{"id":"bedtime","label":"자기 전에 씻고 누울 때"}],
+  "sibling":[{"id":"toy","label":"장난감을 같이 쓸 때"},{"id":"attention","label":"{보호자}가 다른 형제를 챙길 때"},{"id":"first","label":"서로 먼저 하겠다고 할 때"},{"id":"touch","label":"내 물건을 건드렸을 때"}],
+  "newclass":[{"id":"before","label":"집을 나서기 전"},{"id":"goodbye","label":"문 앞에서 헤어질 때"},{"id":"after","label":"다녀와서 말이 없을 때"},{"id":"night","label":"자기 전에 걱정할 때"}]}}},
+"talent":{
+ "plays":{"title":"요즘 푹 빠진 놀이를 두 개 골라 주세요","pick":2,"options":[{"id":"blocks","label":"블록이나 만들기"},{"id":"drawing","label":"그림이나 색칠"},{"id":"pretend","label":"역할 놀이"},{"id":"books","label":"책이나 이야기"},{"id":"outdoor","label":"뛰고 매달리기"},{"id":"nature","label":"곤충, 식물, 동물"},{"id":"rules","label":"보드게임이나 규칙 놀이"},{"id":"collect","label":"모으고 정리하기"}]},
+ "flow":{"title":"언제 시간 가는 줄 몰라요?","options":[{"id":"alone","label":"혼자 만들 때"},{"id":"together","label":"누구랑 같이 놀 때"},{"id":"showing","label":"보여 주고 들려줄 때"},{"id":"moving","label":"몸을 움직일 때"},{"id":"asking","label":"묻고 알아볼 때"}]}},
+"together":{
+ "moment":{"title":"둘이 언제 자주 부딪혀요?","options":[{"id":"morning","label":"아침 준비"},{"id":"meal","label":"밥 먹을 때"},{"id":"sleep","label":"잠잘 때"},{"id":"endplay","label":"놀다가 그만할 때"},{"id":"none","label":"특별히 없어요"}]}}
+}
