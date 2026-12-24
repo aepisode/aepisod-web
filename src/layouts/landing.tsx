@@ -2,7 +2,6 @@ import { StartButton } from "@/blocks/start-button";
 import { Visit } from "@/app/visit";
 import { sale } from "@/app/sale";
 import { Card, tint } from "@/blocks/common";
-import { Price, PriceClock } from "@/blocks/price";
 import { Chapters, ChapterBody } from "./reading";
 import type { Search } from "@/products/source";
 import { shared } from "@/products/browser";
@@ -26,7 +25,6 @@ export async function Landing({
   return (
     <main className="page sales" style={tint(sample.portrait.tint)}>
       <Visit path={home} />
-      {price && <PriceClock price={price} />}
       <h1 className="whitespace-pre-line font-title text-display">
         {copy.title}
       </h1>
@@ -35,8 +33,7 @@ export async function Landing({
         <Card portrait={sample.portrait} title={sample.line} label={note} />
       </div>
       {price ? (
-        <div className="start mt-6 space-y-4 text-center">
-          <Price price={price} />
+        <div className="start mt-6">
           <StartButton begin={begin} label={p.sales.startCta} />
         </div>
       ) : (
@@ -79,7 +76,6 @@ export async function Landing({
       </div>
       {price && (
         <div className="mt-12 space-y-4 text-center">
-          <Price price={price} />
           <p>{shared.priceNote}</p>
           <StartButton begin={begin} label={p.sales.startCta} />
         </div>

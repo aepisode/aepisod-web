@@ -5,6 +5,7 @@ import type { Product, Chapter } from "../src/products/types";
 import { readFileSync } from "node:fs";
 import { pillars } from "../src/questions/calendar";
 
+const priceText = /[0-9,]+원|할인/;
 const folder = ".local/screenshots/";
 const nickname = "구름콩",
   email = "owner@example.com";
@@ -32,6 +33,7 @@ async function quiz(page: Page, p: Product, shot = false, outsideAge = false) {
       i === p.questions.length - 1 ? "무료 결과 보기" : "다음",
     );
     await expect(page.locator("h1")).toBeVisible();
+    await expect(page.locator("main")).not.toContainText(priceText);
     if (q.type === "name") {
       const field = page.getByLabel("아이 이름", { exact: true });
       await expect(page.locator("h1")).toHaveText("아이의 이름은 무엇인가요?");
@@ -76,6 +78,9 @@ async function consent(page: Page) {
   await page.locator("button.action:not(.secondary)").tap();
   const submit = button(page, "결제하러 가기");
   await expect(page.getByText("출시 기념 50% 할인 14,900원")).toBeVisible();
+  await expect(
+    page.getByText("12월 31일까지 · 1월 1일부터 29,900원"),
+  ).toBeVisible();
   await page.getByLabel("결과를 다시 받을 이메일").fill(email);
   await expect(submit).toBeDisabled();
   await page.getByRole("checkbox", { name: "모두 동의" }).check();
@@ -236,9 +241,7 @@ for (const width of [375, 320, 1280])
         await expect(page).toHaveURL(
           new RegExp(p.slug + "\\?utm_source=local"),
         );
-        await expect(
-          page.getByText("12월 31일까지 · 1월 1일부터 29,900원").first(),
-        ).toBeVisible();
+        await expect(page.locator("main")).not.toContainText(priceText);
         await capture(page, p.slug + (shot ? "/sale" : "/" + width + "-sale"));
         const start = button(page, p.sales.startCta);
         await expect(start).toHaveCount(2);
@@ -249,6 +252,9 @@ for (const width of [375, 320, 1280])
         await capture(page, p.slug + (shot ? "/free" : "/" + width + "-free"));
         await expect(
           page.getByText("지금 열면 50% 할인 14,900원"),
+        ).toBeVisible();
+        await expect(
+          page.getByText("1월 1일부터는 29,900원이에요"),
         ).toBeVisible();
         const stored = await page.evaluate(
           () =>
@@ -495,9 +501,12 @@ test("다른 주인 쿠키로 결제·생성·공유 액션을 직접 요청하�
   await other.close();
 });
 test("소개별 기본 답, 변경, 탭 복원과 생일 다시 입력", async ({ page }) => {
+  await page.goto("/product");
+  await expect(page.locator("main")).not.toContainText(priceText);
   for (const [key, landing] of Object.entries(products[0].landings)) {
     if (key === "main") continue;
     await page.goto("/product/why/" + key);
+    await expect(page.locator("main")).not.toContainText(priceText);
     await button(page, "우리 아이 속마음 보기").first().click();
     await expect(
       page

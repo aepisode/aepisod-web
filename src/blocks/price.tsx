@@ -28,10 +28,10 @@ export function PriceClock({ price }: { price: Offer }) {
 }
 export function Price({
   price,
-  place = "sale",
+  place,
 }: {
   price: Offer;
-  place?: "sale" | "free" | "checkout";
+  place: "free" | "checkout";
 }) {
   const { promo } = price;
   const lead = promo?.last
@@ -43,7 +43,7 @@ export function Price({
     <div className="tabular-nums">
       <p className="text-heading">
         {promo && (
-          <span className={place === "sale" ? "block text-label" : ""}>
+          <span>
             {lead} {promo.percent}% 할인{" "}
           </span>
         )}
