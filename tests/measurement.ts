@@ -24,28 +24,53 @@ function script(src: string) {
   const endpoint = google
     ? "https://www.google-analytics.com/g/collect"
     : "https://h.clarity.ms/collect";
+  // Like gtag.js, the Google stand-in honors the documented opt-out flag.
+  const quiet = google ? 'if (window["ga-disable-G-RV7MJF3MGZ"]) return; ' : "";
   return `(() => {
-    const send = () => navigator.sendBeacon("${endpoint}", JSON.stringify([
+    const send = () => { ${quiet}navigator.sendBeacon("${endpoint}", JSON.stringify([
       location.href, document.referrer, ${google ? "window.dataLayer" : "window.clarity.q"},
-      [...document.querySelectorAll("input")].map(i => i.value)
-    ]));
+      [...document.querySelectorAll("input, textarea")].map(i => i.value)
+    ])); };
     for (const event of ["popstate", "input", "pagehide"]) addEventListener(event, send);
     for (const key of ["pushState", "replaceState"]) {
       const old = history[key];
       history[key] = function(...args) { old.apply(this, args); send(); };
     }
     send();
+    ${google ? "for (const args of window.dataLayer) args[2]?.event_callback?.();" : ""}
   })();`;
 }
 
 export async function intercept(page: Page, local: string) {
   const requests: { url: string; payload: string }[] = [];
+  // The development server hydrates only after its update socket connects.
+  // It refuses a forwarded Origin, so bridge the socket from the test process.
+  await page.context().routeWebSocket(/^wss:\/\/aepisod\.com\//, (ws) => {
+    const { pathname, search } = new URL(ws.url());
+    const server = new WebSocket(
+      local.replace("http", "ws") + pathname + search,
+    );
+    const pending: (string | Buffer)[] = [];
+    server.onopen = () => pending.splice(0).forEach((m) => server.send(m));
+    server.binaryType = "arraybuffer";
+    server.onmessage = (e) =>
+      ws.send(typeof e.data === "string" ? e.data : Buffer.from(e.data));
+    server.onclose = () => ws.close();
+    ws.onMessage((m) =>
+      server.readyState === WebSocket.OPEN ? server.send(m) : pending.push(m),
+    );
+    ws.onClose(() => server.close());
+  });
   await page.context().route("**/*", async (route) => {
     const req = route.request();
     const url = new URL(req.url());
     if ([origin, "https://preview.vercel.app", local].includes(url.origin)) {
+      // Server actions compare Origin with the local host they reach.
+      const headers = req.headers();
+      if (headers.origin) headers.origin = local;
       const response = await route.fetch({
         url: local + url.pathname + url.search,
+        headers,
         maxRedirects: 0,
       });
       await route.fulfill({ response });

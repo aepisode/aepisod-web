@@ -57,6 +57,14 @@ import {
 } from "@/integrations/storybook-config";
 import { paymentUrl } from "@/integrations/payment";
 import { headers } from "next/headers";
+// 사이트 처리방침의 문의처. 동화 처리방침과 같은 값을 쓴다.
+export function privacyContact() {
+  const seller = sellerDetails();
+  return {
+    email: seller?.email ?? "hapisode1219@gmail.com",
+    officer: seller?.privacyOfficer ?? "애피소드 팀 개인정보 담당",
+  };
+}
 export async function storyContext() {
   const host = (await headers()).get("host");
   if (!storyHost(host)) return;

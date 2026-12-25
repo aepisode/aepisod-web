@@ -4,6 +4,7 @@ import { dirname, resolve } from "node:path";
 import { randomUUID } from "node:crypto";
 import { actionManifest } from "./action-manifest";
 import { test, expect } from "@playwright/test";
+import { port } from "./ports";
 test("운영 서버에 견본, 모의 판매와 결제가 노출되지 않음", async ({
   page,
   request,
@@ -102,7 +103,10 @@ test("DB 확인은 토큰 없이는 닫히고 DB 미설정은 본문 없이 실�
       }),
       404,
     ],
-    [await request.post("http://127.0.0.1:3419" + path, { headers }), 404],
+    [
+      await request.post("http://127.0.0.1:" + port(3419) + path, { headers }),
+      404,
+    ],
     [await request.post(path, { headers }), 503],
   ] as const) {
     expect(response.status()).toBe(status);
@@ -127,8 +131,14 @@ for (const width of [320, 375, 1280])
     expect(headers["x-content-type-options"]).toBe("nosniff");
     expect(headers["permissions-policy"]).toContain("camera=()");
     expect(headers["x-powered-by"]).toBeUndefined();
-    await expect(page.locator("main")).toHaveText("애피소드준비 중이에요.");
-    await expect(page.locator("input, form, button, a")).toHaveCount(0);
+    await expect(page.locator("main")).toHaveText(
+      "애피소드준비 중이에요.개인정보 처리방침",
+    );
+    await expect(page.locator("input, form, button")).toHaveCount(0);
+    await expect(page.locator("a")).toHaveCount(1);
+    await expect(
+      page.getByRole("link", { name: "개인정보 처리방침" }),
+    ).toHaveAttribute("href", "/privacy");
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
       "content",
       /noindex/,
@@ -199,10 +209,12 @@ test("정식 도메인의 방문만 기록하고 Next 화면 이동 뒤에는 �
     const microsoft = requests.find((r) =>
       r.url.includes(".clarity.ms/collect"),
     )!.payload;
-    for (const setting of ["analytics", "ad"]) {
-      expect(google).toContain('"' + setting + '_storage":"denied"');
+    // GA4 may keep its visitor cookie; every advertising signal stays off.
+    expect(google).toContain('"analytics_storage":"granted"');
+    for (const setting of ["ad_storage", "ad_user_data", "ad_personalization"])
+      expect(google).toContain('"' + setting + '":"denied"');
+    for (const setting of ["analytics", "ad"])
       expect(microsoft).toContain('"' + setting + '_Storage":"denied"');
-    }
   } else {
     const views = requests.filter(
       (r) => new URL(r.url).searchParams.get("en") === "page_view",
@@ -213,14 +225,13 @@ test("정식 도메인의 방문만 기록하고 Next 화면 이동 뒤에는 �
     expect(fields.get("dl")).toBe(origin + "/");
     expect(fields.get("dr")).toBeFalsy();
     expect(fields.get("npa")).toBe("1");
-    expect(fields.get("gcs")).toBe("G100");
+    expect(fields.get("gcs")).toBe("G101");
     expect(fields.get("ngs")).toBe("1");
   }
-  expect(
-    (await page.context().cookies()).filter((c) =>
-      /^_(ga|clck|clsk)/.test(c.name),
-    ),
-  ).toEqual([]);
+  const cookies = (await page.context().cookies()).map((c) => c.name);
+  expect(cookies.filter((name) => /^_(clck|clsk)/.test(name))).toEqual([]);
+  if (process.env.AEPISOD_TAG_FIXTURES)
+    expect(cookies).toEqual(expect.arrayContaining(["_ga", "_ga_RV7MJF3MGZ"]));
   for (const path of [
     "/result/" + id,
     "/share/" + id,
@@ -312,7 +323,7 @@ test("로컬, 미리보기와 닫힌 화면에는 태그가 없음", async ({
   }
   const preview = await page.context().browser()!.newPage();
   try {
-    const visits = await intercept(preview, "http://127.0.0.1:3419");
+    const visits = await intercept(preview, "http://127.0.0.1:" + port(3419));
     await preview.goto(origin);
     await preview.waitForLoadState("networkidle");
     expect(visits).toEqual([]);
@@ -358,4 +369,109 @@ test("장식 그림이 차단되어도 이름과 준비 상태를 읽을 수 있
   await expect(page.getByRole("heading", { name: "애피소드" })).toBeVisible();
   await expect(page.getByText("준비 중이에요.")).toBeVisible();
   await expect(page.locator("img")).toHaveCount(0);
+});
+
+for (const width of [320, 375, 1280])
+  test("사이트 처리방침 화면 " + width, async ({ page, request }) => {
+    await page.setViewportSize({ width, height: width === 320 ? 568 : 812 });
+    const response = await page.goto("/privacy");
+    expect(response?.status()).toBe(200);
+    expect(response!.headers()["x-robots-tag"]).toContain("noindex");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+      "content",
+      /noindex/,
+    );
+    await expect(
+      page.getByRole("heading", {
+        name: "애피소드 개인정보 처리방침",
+        level: 1,
+      }),
+    ).toBeVisible();
+    const button = page.getByRole("button", { name: "방문 분석 끄기" });
+    await expect(button).toBeEnabled();
+    const box = (await button.boundingBox())!;
+    expect(box.height).toBeGreaterThanOrEqual(56);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    const text = await page.locator("main").innerText();
+    for (const fact of [
+      "Google LLC",
+      "Microsoft Corporation",
+      "_ga_RV7MJF3MGZ",
+      "2년",
+      "2개월",
+      "14개월",
+      "30일",
+      "9개월",
+      "hapisode1219@gmail.com",
+    ])
+      expect(text).toContain(fact);
+    expect(text).not.toMatch(/것들|—|–/);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth === innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: ".local/screenshots/" + width + "/privacy.png",
+      fullPage: true,
+    });
+    if (width === 375) {
+      const xml = await (await request.get("/sitemap.xml")).text();
+      expect(xml).not.toContain("/privacy");
+      expect(await (await request.get("/robots.txt")).text()).not.toContain(
+        "/privacy",
+      );
+    }
+  });
+
+test("방문 분석 끄기 뒤에는 GA4와 Clarity 요청과 분석 쿠키가 없고 다시 켤 수 있음", async ({
+  page,
+  baseURL,
+}) => {
+  const requests = await intercept(page, baseURL!);
+  const tags = () =>
+    requests.filter((r) => /google|clarity/.test(new URL(r.url).hostname));
+  await page.goto(origin + "/");
+  await waitForVisit(requests);
+  // Cookies from an earlier visit, including ones the stand-in cannot make.
+  await page.context().addCookies(
+    ["_ga", "_ga_RV7MJF3MGZ", "_gid", "_clck", "_clsk"].map((name) => ({
+      name,
+      value: "GA1.1.1",
+      domain: ".aepisod.com",
+      path: "/",
+    })),
+  );
+  const analytics = async () =>
+    (await page.context().cookies(origin)).filter((c) =>
+      /^_(ga|gid|clck|clsk)/.test(c.name),
+    );
+  expect((await analytics()).length).toBeGreaterThanOrEqual(5);
+
+  requests.length = 0;
+  await page.goto(origin + "/privacy");
+  await page.getByRole("button", { name: "방문 분석 끄기" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "이 브라우저에서 방문 분석을 껐어요. 분석 쿠키도 지웠어요.",
+  );
+  expect(await analytics()).toEqual([]);
+  for (const path of ["/", "/privacy", "/"]) {
+    await page.goto(origin + path, { referer: "https://search.naver.com/" });
+    await page.waitForLoadState("networkidle");
+    await page.waitForTimeout(1000);
+  }
+  expect(tags()).toEqual([]);
+  expect(await analytics()).toEqual([]);
+  expect(
+    await page.evaluate(() => "dataLayer" in window || "clarity" in window),
+  ).toBe(false);
+
+  await page.goto(origin + "/privacy");
+  await expect(page.getByRole("status")).toContainText("껐어요");
+  await page.getByRole("button", { name: "방문 분석 다시 켜기" }).click();
+  await expect(page.getByRole("status")).toHaveText(
+    "이 브라우저에서 방문 분석이 켜져 있어요.",
+  );
+  await page.goto(origin + "/");
+  await waitForVisit(requests);
 });

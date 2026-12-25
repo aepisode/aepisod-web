@@ -11,6 +11,7 @@ import { suffix } from "@/products/source";
 import { seasons, seasonIds, attribution } from "@/products/storybook/product";
 import { tint } from "@/blocks/common";
 import { Storybook } from "../storybook";
+import { startVisit } from "@/app/visit";
 
 type Props = PageProps<"/product/storybook/[season]">;
 export async function generateMetadata({ params }: Props) {
@@ -49,6 +50,7 @@ export default async function Page({ params, searchParams }: Props) {
           legal={seller && <SellerInfo s={seller} />}
           consent={seller && <ConsentDetails s={seller} />}
           season={season}
+          visit={startVisit("/product/storybook/" + season)}
           arrived={(await cookies()).get("ae-book-arrived")?.value}
           initial={home.draft}
           remaining={home.remaining}

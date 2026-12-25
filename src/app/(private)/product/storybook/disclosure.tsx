@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { storyContext } from "@/features/storybook/service";
 type Seller = NonNullable<
   NonNullable<Awaited<ReturnType<typeof storyContext>>>["seller"]
@@ -29,6 +30,9 @@ export function SellerInfo({ s }: { s: Seller }) {
           rel="noreferrer"
         >
           이용약관·환불
+        </a>
+        <a className="minor" href="/privacy" target="_blank" rel="noreferrer">
+          방문 분석 안내
         </a>
         <a className="minor" href={"mailto:" + s.email}>
           문의하기
@@ -186,13 +190,25 @@ export function LegalStory({
           ) : (
             <p>가족사진을 외부 AI 업체로 보내지 않습니다.</p>
           )}
-          <h2 className="text-heading">접근 보호와 광고 측정</h2>
+          <h2 className="text-heading">접근 보호와 방문·광고 측정</h2>
           <p>
             사진을 암호화하고 접근 권한과 내려받기 시간을 제한합니다. 신청
             브라우저 확인용 쿠키는 30일, 결제 복귀용 쿠키는 하루 동안
             유지됩니다. 브라우저 설정에서 차단하거나 삭제하면 신청 확인이 어려울
             수 있습니다. 광고 유입 코드와 단계별 일일 합계를 기록합니다. 아이의
             답과 사진을 광고 측정에 사용하지 않습니다.
+          </p>
+          <p>
+            시작 화면을 열면 방문 한 번을 Google Analytics(Google LLC, 미국)에
+            알립니다. 페이지 주소와 제목, 브라우저와 기기 정보, 미리 정한 유입
+            경로 이름과 쿠키(_ga, _ga_RV7MJF3MGZ, 2년)의 무작위 방문자 번호가
+            전달됩니다. 신청, 사진, 결제, 접수 화면에서는 보내지 않고, 아이의
+            답과 사진, 연락처, 주문 번호도 보내지 않습니다. 자세한 내용과 끄는
+            방법은{" "}
+            <Link prefetch={false} className="underline" href="/privacy">
+              방문 분석 안내
+            </Link>
+            에 있습니다.
           </p>
           {pixel && (
             <p>

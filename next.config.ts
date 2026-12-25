@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   experimental: { serverActions: { bodySizeLimit: "4mb" } },
   devIndicators: false,
+  // 개발 서버 시험만 정식 주소로 가로채 연다. 운영 빌드에는 영향이 없다.
+  allowedDevOrigins: process.env.AEPISOD_E2E === "1" ? ["aepisod.com"] : [],
   poweredByHeader: false,
   logging: false,
   serverExternalPackages: ["@electric-sql/pglite", "sharp"],
@@ -31,10 +33,10 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
         ],
       },
-      {
-        source: "/",
+      ...["/", "/privacy"].map((source) => ({
+        source,
         headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],
-      },
+      })),
       ...[
         "/product/storybook/:path*",
         "/admin/:path*",

@@ -2,8 +2,13 @@
 
 import { campaign } from "@/products/source";
 import { useEffect } from "react";
+import {
+  measurementId,
+  onVisitsOff,
+  stopGoogle,
+  visitsOff,
+} from "./visit-preference";
 
-const measurementId = "G-RV7MJF3MGZ";
 const clarityId = "zxkrlb9syu";
 let started = false;
 
@@ -51,6 +56,9 @@ function load(src: string) {
   document.head.append(script);
 }
 
+let viewSent = false;
+let leaving = false;
+
 function start(url: string, tags: Record<string, string>, replay = true) {
   const w = window as Window & {
     dataLayer?: IArguments[];
@@ -62,8 +70,9 @@ function start(url: string, tags: Record<string, string>, replay = true) {
     // eslint-disable-next-line prefer-rest-params
     queue.push(arguments);
   };
+  // 방문 수를 세는 분석 쿠키만 허용한다. 광고 저장과 광고 활용은 거부한다.
   gtag("consent", "default", {
-    analytics_storage: "denied",
+    analytics_storage: "granted",
     ad_storage: "denied",
     ad_user_data: "denied",
     ad_personalization: "denied",
@@ -83,7 +92,14 @@ function start(url: string, tags: Record<string, string>, replay = true) {
   gtag("set", options);
   gtag("js", new Date());
   gtag("config", measurementId, options);
-  gtag("event", "page_view");
+  gtag("event", "page_view", {
+    event_callback: () => {
+      viewSent = true;
+      if (leaving) stopGoogle();
+    },
+  });
+  // 다른 탭에서 끄면 GA4는 바로 멈춘다. Clarity는 다음 화면부터 실행하지 않는다.
+  onVisitsOff(stopGoogle);
   load("https://www.googletagmanager.com/gtag/js?id=" + measurementId);
 
   if (!replay) return;
@@ -127,6 +143,7 @@ export function MeasureReading({
   useEffect(() => {
     if (
       started ||
+      visitsOff() ||
       location.origin + location.pathname !== url ||
       window.top !== window
     )
@@ -158,6 +175,7 @@ export function MeasureVisit({ url }: { url: string }) {
   useEffect(() => {
     if (
       started ||
+      visitsOff() ||
       location.origin + location.pathname !== url ||
       window.top !== window
     )
@@ -192,4 +210,40 @@ export function MeasureVisit({ url }: { url: string }) {
     start(url, tags);
   }, [url]);
   return null;
+}
+
+// 동화는 시작 화면에서 방문 한 번만 GA4에 보낸다. 신청 단계가 시작되면
+// 공식 끄기 값을 켜서 이 문서가 닫힐 때까지 아무것도 보내지 않는다.
+export function MeasureStart({
+  url,
+  source,
+}: {
+  url: string;
+  source: Record<string, string>;
+}) {
+  useEffect(() => {
+    if (
+      started ||
+      leaving ||
+      visitsOff() ||
+      location.origin + location.pathname !== url ||
+      window.top !== window
+    )
+      return;
+    started = true;
+    // 신청 유입 코드는 서버가 이미 받았다. 태그가 읽는 주소에는 남기지 않는다.
+    if (location.href !== url) history.replaceState(history.state, "", url);
+    Object.defineProperty(document, "referrer", {
+      value: "",
+      configurable: true,
+    });
+    start(url, attribution(new URLSearchParams(source)), false);
+  }, [url, source]);
+  return null;
+}
+
+// 아직 방문을 보내지 못했으면 그 한 번을 보낸 직후에 끈다.
+export function leaveStart() {
+  leaving = true;
+  if (viewSent || !started) stopGoogle();
 }
