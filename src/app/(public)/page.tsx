@@ -1,5 +1,6 @@
 import { productsOpen } from "@/server/release";
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { available } from "@/features/orders/service";
 import { campaign, suffix } from "@/products/source";
 import { Character } from "@/blocks/character";
@@ -18,6 +19,9 @@ export default async function Home({ searchParams }: PageProps<"/">) {
         <Character name="sun" compact />
         <h1 className="mt-6 font-title text-display">애피소드</h1>
         <p className="mt-2 text-ink-sub">준비 중이에요.</p>
+        <Link prefetch={false} className="minor mt-12" href="/privacy">
+          개인정보 처리방침
+        </Link>
         <Visit path="/" />
       </main>
     );

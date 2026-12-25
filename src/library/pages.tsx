@@ -57,8 +57,11 @@ function Shell({
         </nav>
       </header>
       <main className="page">{children}</main>
-      <footer className="mx-auto max-w-page border-t border-line px-5 py-6 text-label text-ink-sub">
+      <footer className="mx-auto flex max-w-page items-center justify-between gap-3 border-t border-line px-5 py-3 text-label text-ink-sub">
         애피소드
+        <Link prefetch={false} className="minor" href="/privacy">
+          개인정보 처리방침
+        </Link>
       </footer>
     </>
   );

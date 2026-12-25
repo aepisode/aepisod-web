@@ -63,6 +63,7 @@ const allowed = {
 const reads = {
   storybook: [
     "storyContext",
+    "privacyContact",
     "returned",
     "seasonRoute",
     "storyHome",

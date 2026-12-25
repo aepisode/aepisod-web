@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { seasons, type Season } from "../src/products/storybook/product";
+import { ga, intercept, origin } from "./measurement";
 
 const path = "/product/storybook";
 const ad =
@@ -361,3 +362,142 @@ test("그로블에서 돌아온 뒤 알림이 늦으면 다시 결제할 수 없
     timeout: 15000,
   });
 });
+
+for (const id of ["christmas", "newyear"] as const)
+  test(
+    id + " 정식 주소 · 시작 화면만 GA4 방문 한 번, 신청부터 접수까지 0건",
+    async ({ page, baseURL }) => {
+      const requests = await intercept(page, baseURL!);
+      const google = () =>
+        requests.filter((r) => /google-analytics|googletagmanager/.test(r.url));
+      const views = () =>
+        google().filter((r) =>
+          process.env.AEPISOD_TAG_FIXTURES
+            ? new URL(r.url).searchParams.get("en") === "page_view" ||
+              r.payload.includes("en=page_view")
+            : r.url.includes("/g/collect"),
+        );
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(origin + path + "/" + id + ad);
+      await expect(page.getByText("우리 아이 동화 만들기")).toBeVisible();
+      await expect.poll(() => views().length, { timeout: 12000 }).toBe(1);
+      expect(requests.filter((r) => r.url === ga)).toHaveLength(1);
+      expect(requests.filter((r) => r.url.includes("clarity"))).toEqual([]);
+      const view = views()[0];
+      if (process.env.AEPISOD_TAG_FIXTURES) {
+        const fields = new URL(view.url).searchParams;
+        expect(fields.get("dl")).toBe(origin + path + "/" + id);
+        expect(fields.get("dr")).toBeFalsy();
+        expect(fields.get("gcs")).toBe("G101");
+        expect(fields.get("npa")).toBe("1");
+        expect(fields.get("cs")).toBe("meta");
+        expect(fields.get("cn")).toBe("xmas_storybook_2612");
+      } else {
+        expect(view.payload).toContain('"analytics_storage":"granted"');
+        for (const ad of ["ad_storage", "ad_user_data", "ad_personalization"])
+          expect(view.payload).toContain('"' + ad + '":"denied"');
+        expect(view.payload).toContain('"page_location":"' + origin + path);
+      }
+      expect(view.payload).not.toContain("a_collage");
+      // With the real tag, prove an event still goes out on the start screen
+      // and nothing does once the application starts.
+      const probe = (name: string) =>
+        page.evaluate((name) => {
+          const w = window as unknown as { dataLayer: IArguments[] };
+          const gtag = function () {
+            // eslint-disable-next-line prefer-rest-params
+            w.dataLayer.push(arguments);
+          } as (...args: unknown[]) => void;
+          gtag("event", name);
+        }, name);
+      if (process.env.AEPISOD_TAG_FIXTURES) {
+        await probe("probe_start");
+        await expect
+          .poll(() => google().some((r) => r.payload.includes("probe_start")), {
+            timeout: 15000,
+          })
+          .toBe(true);
+      }
+      const counted = google().length;
+
+      const name = id === "christmas" ? "별윤솔" : "봄다온";
+      const memory = "구름콩 " + id + " 비밀 말";
+      const email = id + "-measure@example.com";
+      const phone = "010-1234-5678";
+      const caption = "왼쪽부터 " + name + ", 엄마";
+      const next = page.getByRole("button", { name: "다음" });
+      await page.getByRole("button", { name: "우리 아이 동화 만들기" }).tap();
+      await page.getByRole("button", { name: "뒤로" }).click();
+      await page.getByRole("button", { name: "우리 아이 동화 만들기" }).tap();
+      await page
+        .getByRole("button", { name: new RegExp(seasons[id].choices[0].title) })
+        .click();
+      await next.click();
+      await page.getByLabel(/아이 이름/).fill(name);
+      await page.getByRole("button", { name: "6살" }).click();
+      await next.click();
+      await page.getByRole("button", { name: "엄마" }).click();
+      await next.click();
+      await page.getByLabel("아이의 말이나 행동").fill(memory);
+      await next.click();
+      await page.getByLabel("이메일").fill(email);
+      await page.getByLabel("보호자 휴대폰 번호").fill(phone);
+      await next.click();
+      await page
+        .locator('input[type="file"]')
+        .setInputFiles(
+          "public/storybook/" +
+            id +
+            "/" +
+            (id === "newyear" ? "dad" : "1") +
+            ".webp",
+        );
+      await page.getByLabel("사진 1에 나온 사람").fill(caption);
+      await page.getByLabel("모두 동의해요").check();
+      await page.getByRole("button", { name: "다 넣었어요" }).click();
+      await expect(
+        page.getByRole("heading", { name: /동화 준비가.*50% 끝났어요/ }),
+      ).toBeVisible({ timeout: 15000 });
+      const order = await page.evaluate(
+        () =>
+          document.documentElement.innerHTML.match(
+            /\\"initial\\":\{\\"id\\":\\"([0-9a-f-]{36})/,
+          )?.[1] ?? "",
+      );
+      const ready = page.getByRole("heading", { name: /50% 끝났어요/ });
+      // Still the start screen's document: the loaded tag must stay quiet.
+      if (process.env.AEPISOD_TAG_FIXTURES) {
+        await probe("probe_after");
+        await page.waitForTimeout(15000);
+      }
+      await page.reload();
+      await expect(ready).toBeVisible();
+      await page.goto(origin + "/legal/storybook-privacy");
+      await page.goBack();
+      await expect(ready).toBeVisible();
+      await page.getByRole("button", { name: "동화 만들기 시작" }).click();
+      await page.getByRole("button", { name: "4,900원 결제하기" }).click();
+      await expect(
+        page.getByRole("heading", { name: /접수 완료/ }),
+      ).toBeVisible();
+      await page.goto(origin + "/admin/storybook");
+      await page.waitForLoadState("networkidle");
+      await page.evaluate(() => dispatchEvent(new Event("pagehide")));
+
+      expect(google().length).toBe(counted);
+      expect(views()).toHaveLength(1);
+      expect(requests.filter((r) => r.url.includes("clarity"))).toEqual([]);
+      const payload = requests.map((r) => r.payload).join("\n");
+      for (const value of [
+        name,
+        memory,
+        email,
+        phone,
+        "01012345678",
+        caption,
+        "6살",
+      ])
+        expect(payload).not.toContain(value);
+      if (order) expect(payload).not.toContain(order);
+    },
+  );

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState, useRef } from "react";
 import { Measurement } from "./pixel";
+import { MeasureStart, leaveStart } from "@/app/measure-visit";
 import Link from "next/link";
 import { regexes } from "zod/v4/core";
 import Image from "next/image";
@@ -143,6 +144,7 @@ function Choices({
 
 export function Storybook({
   arrived,
+  visit,
   display,
   source,
   legal,
@@ -152,6 +154,7 @@ export function Storybook({
   remaining,
 }: {
   arrived?: string;
+  visit?: string;
   season: Season;
   initial?: Draft;
   display: StoryDisplay;
@@ -228,7 +231,10 @@ export function Storybook({
     if (!ready || busy) return;
     setBusy(true);
     try {
-      if (step === 0) setCampaign(firstSource.current);
+      if (step === 0) {
+        leaveStart();
+        setCampaign(firstSource.current);
+      }
       if (step < 2)
         await unwrap(
           trackBook(
@@ -319,6 +325,7 @@ export function Storybook({
             {step === 0 ? (
               <>
                 <Start season={season} />
+                {visit && <MeasureStart url={visit} source={source} />}
                 {display.pixel && <Measurement pixel={display.pixel} />}
               </>
             ) : (

@@ -3,6 +3,7 @@ import { readFileSync, readdirSync, existsSync } from "node:fs";
 import type { Article } from "../src/library/catalog";
 import { drawSheets } from "../src/library/sheets";
 import { clarity, ga, intercept, waitForVisit } from "./measurement";
+import { port } from "./ports";
 
 const root = "src/library/content/";
 const docs: Article[] = readdirSync(root).map((f) =>
@@ -15,8 +16,8 @@ const paths = [
 ];
 const origin = "https://aepisod.com";
 const entry = "/guide/school-entry-age";
-const on = "http://127.0.0.1:43855";
-const after = "http://127.0.0.1:43856";
+const on = "http://127.0.0.1:" + port(43855);
+const after = "http://127.0.0.1:" + port(43856);
 const headers = { Host: "aepisod.com" };
 
 test("공개 스위치, 정식 도메인, 한국 시각 신청 마감", async ({
@@ -225,7 +226,8 @@ test("자바스크립트 없이 정적 HTML과 원고, 링크, 표, 구조화 �
     for (const href of state.links) {
       const u = new URL(href);
       if (u.origin === baseURL) {
-        expect(paths).toContain(u.pathname);
+        // The footer may link only to the site privacy page besides the 41.
+        expect([...paths, "/privacy"]).toContain(u.pathname);
         if (u.hash) anchors.add(u.pathname + u.hash);
       }
     }
@@ -485,8 +487,11 @@ test("검색 유입은 서비스 이름만, 인쇄 화면은 조회만 기록", 
   requests.length = 0;
   await page.goto(origin + "/print/name-tags");
   await page.getByLabel("아이 이름", { exact: true }).fill("별윤솔");
+  // With a session cookie the real tag can hold the hit for a few seconds.
   await expect
-    .poll(() => sent(".google-analytics.com/g/collect").length)
+    .poll(() => sent(".google-analytics.com/g/collect").length, {
+      timeout: 12000,
+    })
     .toBeGreaterThan(0);
   await page
     .getByRole("button", { name: /인쇄하기/ })
@@ -497,4 +502,41 @@ test("검색 유입은 서비스 이름만, 인쇄 화면은 조회만 기록", 
   // The stand-in script reads inputs on purpose; only the real tag proves this.
   if (process.env.AEPISOD_TAG_FIXTURES)
     expect(payload()).not.toContain("별윤솔");
+});
+
+test("검색 페이지 아래 처리방침 링크, 방문 분석을 끄면 GA4와 Clarity 0건", async ({
+  page,
+}) => {
+  const requests = await intercept(page, on);
+  const guide = docs.find((d) => d.section === "guide")!.slug;
+  for (const path of ["/print", "/guide/" + guide]) {
+    await page.goto(origin + path);
+    await waitForVisit(requests);
+    const link = page.locator("footer").getByRole("link", {
+      name: "개인정보 처리방침",
+    });
+    await expect(link).toHaveAttribute("href", "/privacy");
+  }
+  await page.goto(origin + "/privacy");
+  await page.getByRole("button", { name: "방문 분석 끄기" }).click();
+  await expect(page.getByRole("status")).toContainText("껐어요");
+  requests.length = 0;
+  for (const path of [
+    "/print",
+    "/guide",
+    "/guide/" + guide,
+    "/print/name-tags",
+  ]) {
+    await page.goto(origin + path, {
+      referer: "https://search.naver.com/?query=private",
+    });
+    await page.waitForLoadState("networkidle");
+  }
+  await page.waitForTimeout(1000);
+  expect(requests).toEqual([]);
+  expect(
+    (await page.context().cookies(origin)).filter((c) =>
+      /^_(ga|clck|clsk)/.test(c.name),
+    ),
+  ).toEqual([]);
 });
